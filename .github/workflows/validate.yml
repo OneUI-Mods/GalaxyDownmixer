@@ -21,6 +21,7 @@ jobs:
         with:
           cmdline-tools-version: '15641748'
           log-accepted-android-sdk-licenses: false
+          packages: platform-tools
       - name: Install Android tools
         run: sdkmanager 'platforms;android-37.2' 'build-tools;37.0.0'
       - name: Tests, lint, and release build
