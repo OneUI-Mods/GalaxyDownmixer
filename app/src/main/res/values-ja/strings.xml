@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Galaxy Downmixer</string>
+    <string name="description">Apple Musicの7.1.4ch PCMをステレオに変換</string>
+    <string name="enable">Apple Musicの7.1.4chをステレオに変換</string>
+    <string name="detail">Apple Musicが次に対応するPCM出力を構成するときに適用します。Apple MusicのDolby Atmosはオンにしてください。</string>
+    <string name="connect">VectorでこのモジュールをApple Musicに適用してください。</string>
+    <string name="connected">Vectorに接続済み</string>
+    <string name="save_failed">設定を保存できませんでした</string>
+    <string name="reload">Apple Music内で再読み込み</string>
+    <string name="reload_loading">再読み込み中…</string>
+    <string name="reload_no_target">Apple Musicを開くとモジュールを読み込みます。</string>
+    <string name="reload_success">Apple Music内で再読み込みしました。</string>
+    <string name="reload_unsupported">このVectorではホット更新を利用できません。</string>
+    <string name="reload_retry">再読み込みできませんでした。再生終了後に再試行してください。音声処理が残っている場合はApple Musicを開き直してください。</string>
+    <string name="about">アプリ情報・クレジット</string>
+    <string name="about_text">バージョン %1$s · OneUI Mods\n\nnanbeimercoのGalaxy-Downmixerを参考に、VectorでApple Musicに組み込みました。</string>
+    <string name="upstream">元のプロジェクト</string>
+    <string name="licenses">ライセンス</string>
+    <string name="link_unavailable">リンクを開けませんでした。</string>
+</resources>

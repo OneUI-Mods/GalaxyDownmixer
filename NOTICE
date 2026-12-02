@@ -1,0 +1,6 @@
+Galaxy Downmixer
+Copyright 2026 OneUI Mods contributors
+
+The original Galaxy-Downmixer by nanbeimerco informed the audio design. Reference: https://github.com/nanbeimerco/Galaxy-Downmixer/tree/b13b954d304d5703901d94b0d4601612924f0ff2 . The repository had no license file at that revision. This distribution contains original integration and DSP implementation, with no reference-project source code, binaries, or artwork.
+
+The Android application bundles the unmodified DexKit release org.luckypray:dexkit:2.3.0. The Android wrapper is Apache-2.0 and the dynamically loaded native Core is LGPL-3.0. The exact upstream source, license notices, submodules and build scripts are available at https://github.com/LuckyPray/DexKit/tree/2.3.0 . This project's Gradle build may be rebuilt using a substituted DexKit AAR. The APK includes license texts. See app/src/main/assets/THIRD_PARTY_NOTICES.txt for dependencies and license locations.

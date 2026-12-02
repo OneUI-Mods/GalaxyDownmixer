@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Downmixer" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#635397</item>
+    </style>
+</resources>

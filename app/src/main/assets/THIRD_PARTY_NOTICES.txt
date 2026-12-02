@@ -1,0 +1,18 @@
+Galaxy Downmixer is licensed under Apache License 2.0. Copyright 2026 OneUI Mods contributors.
+
+Reference project: Galaxy-Downmixer by nanbeimerco.
+https://github.com/nanbeimerco/Galaxy-Downmixer
+The reference project's source, binaries, and artwork are not shipped with this application.
+
+DexKit 2.3.0, Copyright LuckyPray and contributors. Android wrapper: Apache License 2.0. Native Core: GNU Lesser General Public License v3. The native library is dynamically loaded and unmodified. Source and build instructions: https://github.com/LuckyPray/DexKit/tree/2.3.0
+
+libxposed API and Service 102.0.0, libxposed contributors, Apache License 2.0.
+https://github.com/libxposed/api
+https://github.com/libxposed/service
+
+Material Components for Android and AndroidX, Android Open Source Project, Apache License 2.0. Kotlin, JetBrains and contributors, Apache License 2.0.
+https://github.com/material-components/material-components-android
+https://github.com/androidx/androidx
+https://github.com/JetBrains/kotlin
+
+License texts: assets/licenses/ in the APK. Source and further notices: https://github.com/OneUI-Mods/GalaxyDownmixer

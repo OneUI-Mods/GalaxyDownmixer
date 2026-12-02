@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Galaxy Downmixer</string>
+    <string name="description">Stereo matrix processing for Apple Music 7.1.4 PCM</string>
+    <string name="enable">Downmix Apple Music 7.1.4 to stereo</string>
+    <string name="detail">Applies when Apple Music configures its next compatible PCM stream. Keep Dolby Atmos enabled in Apple Music.</string>
+    <string name="connect">Enable this module for Apple Music in Vector.</string>
+    <string name="connected">Vector connected</string>
+    <string name="save_failed">Could not save the setting</string>
+    <string name="reload">Reload in Apple Music</string>
+    <string name="reload_loading">Reloading…</string>
+    <string name="reload_no_target">Open Apple Music to load the module.</string>
+    <string name="reload_success">Module reloaded in Apple Music.</string>
+    <string name="reload_unsupported">This Vector version cannot hot reload here.</string>
+    <string name="reload_retry">Reload could not finish. Try again after playback stops. If Apple Music still holds the audio stream, reopen it.</string>
+    <string name="about">About and credits</string>
+    <string name="about_text">Version %1$s · OneUI Mods\n\nInspired by Galaxy-Downmixer by nanbeimerco. This edition integrates with Apple Music through Vector.</string>
+    <string name="upstream">Original project</string>
+    <string name="licenses">Licenses</string>
+    <string name="link_unavailable">Could not open the link.</string>
+</resources>
