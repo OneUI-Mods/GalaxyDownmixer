@@ -2,6 +2,12 @@
 
 Apple MusicのDolby Atmos再生で12ch PCMが出力される場合に、ステレオへ変換するOneUI ModsのVectorモジュールです。通常のステレオ再生はそのまま通ります。
 
+## 開発の背景
+
+元プロジェクトの作者は、Apple MusicのDolby Atmos版に含まれる各チャンネルの情報やダイナミクスを、ステレオ機器でも生かすことを目指しました。スマートフォンの空間オーディオは、頭部伝達関数（HRTF）や残響によって聴こえ方を作ります。元プロジェクトではこうした処理を介さず、7.1.4chをマトリクス演算で左右に合成する手法を採り、Galaxy S21のOne UI 7で検証していました。[元プロジェクトの開発背景](https://github.com/nanbeimerco/Galaxy-Downmixer/blob/b13b954d304d5703901d94b0d4601612924f0ff2/README.md#開発の背景と特徴)
+
+OneUI Mods版でもこの考え方を採用しています。Vectorを使い、Apple Musicがデコーダーから受け取ったPCMをアプリ内で合成します。LFE（低域効果チャンネル）は専用のローパスフィルターを通し、変換後のトラックはAndroid 12L以降で空間化の対象から外します。
+
 ## インストール
 
 1. [GitHub Releases](https://github.com/OneUI-Mods/GalaxyDownmixer/releases/latest)から署名済みAPKをインストールします。
