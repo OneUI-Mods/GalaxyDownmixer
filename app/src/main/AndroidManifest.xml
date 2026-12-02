@@ -1,8 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><package android:name="com.apple.android.music" /></queries>
     <application android:label="@string/app_name" android:description="@string/description"
         android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/Theme.Downmixer">
+        <provider android:name=".MeterProvider" android:authorities="dev.ryuya.galaxydownmixervector.meters"
+            android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".SettingsActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

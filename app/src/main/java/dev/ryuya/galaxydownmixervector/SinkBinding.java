@@ -87,9 +87,9 @@ final class SinkBinding {
         }
     }
 
-    ScopedProcessors attach(Object sink) throws ReflectiveOperationException { return attach(sink, null); }
+    ScopedProcessors attach(Object sink) throws ReflectiveOperationException { return attach(sink, null, null); }
 
-    ScopedProcessors attach(Object sink, ReloadGate gate) throws ReflectiveOperationException {
+    ScopedProcessors attach(Object sink, ReloadGate gate, DspRuntime runtime) throws ReflectiveOperationException {
         if (tunneling.getBoolean(sink)) return null;
         Object intOriginal = integerProcessors.get(sink);
         Object floatOriginal = floatProcessors.get(sink);
@@ -99,8 +99,8 @@ final class SinkBinding {
                 || !stage(intOriginal, 1, "ChannelMappingAudioProcessor")
                 || !stage(intOriginal, 2, "TrimmingAudioProcessor")
                 || !stage(floatOriginal, 0, "FloatResamplingAudioProcessor")) return null;
-        Object intExtended = append(intOriginal);
-        Object floatExtended = append(floatOriginal);
+        Object intExtended = append(intOriginal, runtime);
+        Object floatExtended = append(floatOriginal, runtime);
         integerProcessors.set(sink, intExtended);
         try {
             floatProcessors.set(sink, floatExtended);
@@ -118,11 +118,11 @@ final class SinkBinding {
         return item != null && item.getClass().getSimpleName().equals(name);
     }
 
-    private Object append(Object original) {
+    private Object append(Object original, DspRuntime runtime) {
         int length = Array.getLength(original);
         Object result = Array.newInstance(shape.processor, length + 1);
         System.arraycopy(original, 0, result, 0, length);
-        Array.set(result, length, new ExoProcessor(shape).asHostProcessor());
+        Array.set(result, length, new ExoProcessor(shape, runtime).asHostProcessor());
         return result;
     }
 

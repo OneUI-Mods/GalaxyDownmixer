@@ -17,4 +17,26 @@
     <string name="upstream">Original project</string>
     <string name="licenses">Licenses</string>
     <string name="link_unavailable">Could not open the link.</string>
+    <string name="meter_title">7.1.4 input and stereo output</string>
+    <string name="meter_wait">Waiting for the next 7.1.4 PCM stream from Apple Music.</string>
+    <string name="meter_active">12-channel PCM is being downmixed.</string>
+    <string name="meter_unavailable">Monitoring unavailable. Check that Apple Music is installed.</string>
+    <string name="meter_accessibility">Peak and RMS levels for twelve inputs and two outputs</string>
+    <string name="eq">Equalizer and output presets</string>
+    <string name="input_mute">Mute individual inputs</string>
+    <string name="input_mute_hint">Checked channels are muted before downmix.</string>
+    <string name="profile_default">Default</string>
+    <string name="profile_speaker">Built-in speaker</string>
+    <string name="profile_wired">Wired headphones</string>
+    <string name="profile_bluetooth">Bluetooth</string>
+    <string name="profile_usb">USB audio</string>
+    <string name="eq_import">Import Equalizer APO text</string>
+    <string name="eq_content">Common and per-channel filters for Apple Music</string>
+    <string name="eq_hint">Preamp: -3 dB\nFilter: ON PK Fc 1000 Hz Gain 3 dB Q 1.0\nChannel: L</string>
+    <string name="eq_swap">Swap left and right output</string>
+    <string name="eq_example">PEQ uses Filter: ON PK. Channel: ALL, L, or R selects the following filters.</string>
+    <string name="eq_invalid">Unsupported EQ setting on line %1$d.</string>
+    <string name="eq_file_failed">Could not read the EQ preset.</string>
+    <string name="eq_inherit">Use default preset</string>
+    <string name="save">Save</string>
 </resources>

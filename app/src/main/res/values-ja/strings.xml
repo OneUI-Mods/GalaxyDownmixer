@@ -17,4 +17,26 @@
     <string name="upstream">元のプロジェクト</string>
     <string name="licenses">ライセンス</string>
     <string name="link_unavailable">リンクを開けませんでした。</string>
+    <string name="meter_title">7.1.4ch入力とステレオ出力</string>
+    <string name="meter_wait">Apple Musicの7.1.4ch PCM入力を待っています。</string>
+    <string name="meter_active">12ch PCMをステレオに変換中</string>
+    <string name="meter_unavailable">メーターを利用できません。Apple Musicのインストール状態を確認してください。</string>
+    <string name="meter_accessibility">入力12チャンネルと出力2チャンネルのPeak・RMSメーター</string>
+    <string name="eq">イコライザーと出力プリセット</string>
+    <string name="input_mute">入力チャンネルを個別にミュート</string>
+    <string name="input_mute_hint">チェックした入力チャンネルをミックス前に消音します。</string>
+    <string name="profile_default">標準</string>
+    <string name="profile_speaker">本体スピーカー</string>
+    <string name="profile_wired">有線イヤホン</string>
+    <string name="profile_bluetooth">Bluetooth</string>
+    <string name="profile_usb">USBオーディオ</string>
+    <string name="eq_import">Equalizer APOの設定を読み込む</string>
+    <string name="eq_content">Apple Music用 共通・左右別フィルター</string>
+    <string name="eq_hint">Preamp: -3 dB\nFilter: ON PK Fc 1000 Hz Gain 3 dB Q 1.0\nChannel: L</string>
+    <string name="eq_swap">左右の出力を入れ替える</string>
+    <string name="eq_example">PEQはFilter: ON PKを使用します。Channel: ALL、L、Rで後続のフィルターの適用先を選択します。</string>
+    <string name="eq_invalid">%1$d行目のEQ設定を読み込めません。</string>
+    <string name="eq_file_failed">EQプリセットを読み込めませんでした。</string>
+    <string name="eq_inherit">標準プリセットに戻す</string>
+    <string name="save">保存</string>
 </resources>

@@ -16,9 +16,15 @@ final class ExoProcessor implements InvocationHandler {
     private ByteBuffer output;
     private ByteBuffer storage;
     private boolean ended;
+    private final DspRuntime runtime;
+    private final MatrixMeter meter = new MatrixMeter();
+    private DspRuntime.Settings applied = DspRuntime.Settings.FLAT;
+    private MeterProvider.Writer meterWriter;
+    private long publishAt;
 
-    ExoProcessor(Shape shape) {
+    ExoProcessor(Shape shape, DspRuntime runtime) {
         this.shape = shape;
+        this.runtime = runtime;
         output = storage = shape.empty;
     }
 
@@ -84,6 +90,23 @@ final class ExoProcessor implements InvocationHandler {
 
     private void queueInput(ByteBuffer input) {
         if (running == null) throw new IllegalStateException("PCM processor is inactive");
+        long now = 0;
+        if (runtime != null) {
+            now = android.os.SystemClock.elapsedRealtime();
+            runtime.poll(now);
+            DspRuntime.Settings current = runtime.settings();
+            if (current != applied) {
+                running.correction(current.profile(), current.swap(), current.muteMask());
+                applied = current;
+            }
+            MeterProvider.Writer writer = runtime.meter(now);
+            if (writer != meterWriter) {
+                meter.clear();
+                meterWriter = writer;
+                publishAt = now + 100;
+                running.meter(writer == null ? null : meter);
+            }
+        }
         int size = running.outputBytes(input.remaining());
         if (storage.capacity() < size) {
             storage = ByteBuffer.allocateDirect(size).order(ByteOrder.LITTLE_ENDIAN);
@@ -95,6 +118,10 @@ final class ExoProcessor implements InvocationHandler {
         }
         storage.clear();
         running.process(input, storage);
+        if (meterWriter != null && now >= publishAt) {
+            meter.publish(meterWriter);
+            publishAt = now + 100;
+        }
         storage.flip();
         output = storage;
     }
@@ -103,7 +130,14 @@ final class ExoProcessor implements InvocationHandler {
         output = shape.empty;
         ended = false;
         running = pending;
+        applied = DspRuntime.Settings.FLAT;
+        meterWriter = null;
+        meter.clear();
         if (running != null) running.flush();
+        if (running != null) {
+            running.correction(EqProfile.FLAT, false, 0);
+            running.meter(null);
+        }
     }
 
     static final class Shape {

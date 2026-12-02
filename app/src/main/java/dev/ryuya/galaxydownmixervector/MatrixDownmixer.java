@@ -14,6 +14,7 @@ final class MatrixDownmixer {
     private static final double HEADROOM = Math.pow(10, -18.0 / 20.0);
 
     final int frameBytes;
+    final int sampleRate;
     private final boolean floating;
     private final LowPass lfe1;
     private final LowPass lfe2;
@@ -21,6 +22,9 @@ final class MatrixDownmixer {
     private final double[] delayRight;
     private final ByteBuffer remainder;
     private int delayIndex;
+    private int muteMask;
+    private StereoCorrection correction;
+    private MatrixMeter meter;
 
     MatrixDownmixer(int sampleRate, int encoding) {
         if (sampleRate < 32_000 || sampleRate > 192_000
@@ -28,6 +32,7 @@ final class MatrixDownmixer {
             throw new IllegalArgumentException("Unsupported PCM format");
         }
         floating = encoding == PCM_FLOAT;
+        this.sampleRate = sampleRate;
         frameBytes = (floating ? Float.BYTES : Short.BYTES) * CHANNELS;
         int delayFrames = (int) Math.round(172.0 * sampleRate / 48_000.0);
         delayLeft = new double[delayFrames];
@@ -36,6 +41,13 @@ final class MatrixDownmixer {
         lfe2 = new LowPass(sampleRate, 1.306562964876377);
         remainder = ByteBuffer.allocate(frameBytes).order(ByteOrder.LITTLE_ENDIAN);
     }
+
+    void correction(EqProfile profile, boolean swap, int mask) {
+        muteMask = mask;
+        correction = !swap && profile.equals(EqProfile.FLAT) ? null : new StereoCorrection(profile, sampleRate, swap);
+    }
+
+    void meter(MatrixMeter meter) { this.meter = meter; }
 
     int outputBytes(int inputBytes) {
         long frames = ((long) remainder.position() + inputBytes) / frameBytes;
@@ -63,24 +75,42 @@ final class MatrixDownmixer {
 
     private void mixFrame(ByteBuffer in, ByteBuffer out) {
         // Android position mask 0x2d63f, ordered by ascending channel bit.
-        double left = read(in);
-        double right = read(in);
-        double center = read(in) * CENTER;
-        double bass = lfe2.process(lfe1.process(read(in))) * LFE_GAIN;
-        left += center + read(in);   // BL
-        right += center + read(in); // BR
-        left += read(in);           // SL
-        right += read(in);          // SR
-        left += read(in);           // TFL
-        right += read(in);          // TFR
-        left += read(in);           // TBL
-        right += read(in);          // TBR
+        double left = channel(in, 0);
+        double right = channel(in, 1);
+        double center = channel(in, 2) * CENTER;
+        double bass = lfe2.process(lfe1.process(channel(in, 3))) * LFE_GAIN;
+        left += center + channel(in, 4);
+        right += center + channel(in, 5);
+        left += channel(in, 6);
+        right += channel(in, 7);
+        left += channel(in, 8);
+        right += channel(in, 9);
+        left += channel(in, 10);
+        right += channel(in, 11);
 
-        write(out, (delayLeft[delayIndex] + bass) * HEADROOM);
-        write(out, (delayRight[delayIndex] + bass) * HEADROOM);
+        double outLeft = (delayLeft[delayIndex] + bass) * HEADROOM;
+        double outRight = (delayRight[delayIndex] + bass) * HEADROOM;
+        if (correction != null) {
+            correction.process(outLeft, outRight);
+            outLeft = correction.left;
+            outRight = correction.right;
+        }
+        if (meter != null) {
+            meter.add(12, limit(outLeft));
+            meter.add(13, limit(outRight));
+            meter.endFrame();
+        }
+        write(out, outLeft);
+        write(out, outRight);
         delayLeft[delayIndex] = left;
         delayRight[delayIndex] = right;
         if (++delayIndex == delayLeft.length) delayIndex = 0;
+    }
+
+    private double channel(ByteBuffer in, int index) {
+        double value = read(in);
+        if (meter != null) meter.add(index, value);
+        return (muteMask & (1 << index)) == 0 ? value : 0;
     }
 
     private double read(ByteBuffer in) {
@@ -90,10 +120,12 @@ final class MatrixDownmixer {
     }
 
     private void write(ByteBuffer out, double value) {
-        double limited = Math.max(-1.0, Math.min(1.0, value));
+        double limited = limit(value);
         if (floating) out.putFloat((float) limited);
         else out.putShort((short) Math.min(32767, Math.round(32768 * limited)));
     }
+
+    private static double limit(double value) { return Math.max(-1.0, Math.min(1.0, value)); }
 
     void flush() {
         Arrays.fill(delayLeft, 0);
@@ -102,6 +134,8 @@ final class MatrixDownmixer {
         lfe1.flush();
         lfe2.flush();
         remainder.clear();
+        if (correction != null) correction.reset();
+        if (meter != null) meter.clear();
     }
 
     private static final class LowPass {

@@ -12,8 +12,9 @@ import java.lang.reflect.Method;
 final class TrackRouting {
     private final ThreadLocal<Boolean> creatingMatrixTrack = new ThreadLocal<>();
     private final SinkBinding binding;
+    private final DspRuntime runtime;
 
-    TrackRouting(SinkBinding binding) { this.binding = binding; }
+    TrackRouting(SinkBinding binding, DspRuntime runtime) { this.binding = binding; this.runtime = runtime; }
 
     void install(XposedModule module, ClassLoader loader, HookInstaller hooks)
             throws ReflectiveOperationException {
@@ -37,7 +38,9 @@ final class TrackRouting {
             Boolean previous = creatingMatrixTrack.get();
             creatingMatrixTrack.set(true);
             try {
-                return chain.proceed();
+                Object result = chain.proceed();
+                if (result instanceof AudioTrack track) runtime.track(track);
+                return result;
             } finally {
                 if (previous == null) creatingMatrixTrack.remove();
                 else creatingMatrixTrack.set(previous);
