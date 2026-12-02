@@ -8,17 +8,25 @@
 
 ## 国内版Galaxyのファームウェア照合
 
-| 機種 | One UI 8.5 / Android 16 | One UI 9 / Android 17 |
-| --- | --- | --- |
-| Galaxy S24 Ultra (SM-S928Q) | `S928QOPS1DZH1` | `S928QOPU1EZK4` |
-| Galaxy S25 Ultra (SM-S938Q) | `S938QOPS1CZH6` | `S938QOPU1DZJC` |
-| Galaxy Z Fold7 (SM-F966Q) | `F966QOPS1BZH4` | `F966QOPU1CZJD` |
-| Galaxy Z Flip7 (SM-F766Q) | `F766QOPS1BZH3` | `F766QOPU1CZJD` |
-| Galaxy S26 Ultra (SM-S948Q) | `S948QOPS1AZHL` | `S948QOPS1BZK6`（12chを実機で観測） |
+| 機種 | One UI 7.0 / Android 15 | One UI 8.0 / Android 16 | One UI 8.5 / Android 16 | One UI 9 / Android 17 |
+| --- | --- | --- | --- | --- |
+| Galaxy S24 Ultra (SM-S928Q) | `S928QOPS1BYI1` | `S928QOPU1CYJ3` | `S928QOPS1DZH1` | `S928QOPU1EZK4` |
+| Galaxy S25 Ultra (SM-S938Q) | `S938QOPS1AYF1` | `S938QOPU1BYI7` | `S938QOPS1CZH6` | `S938QOPU1DZJC` |
+| Galaxy Z Fold6 (SM-F956Q) | `F956QOPS1BYH1` | — | — | — |
+| Galaxy Z Flip6 (SM-F741Q) | `F741QOPS1BYFC` | — | — | — |
+| Galaxy A25 5G (SM-A253Q) | `A253QOPS1AYH2` | — | — | — |
+| Galaxy A36 5G (SM-A366Q) | `A366QOPS1AYG1` | — | — | — |
+| Galaxy Z Fold7 (SM-F966Q) | — | — | `F966QOPS1BZH4` | `F966QOPU1CZJD` |
+| Galaxy Z Flip7 (SM-F766Q) | — | — | `F766QOPS1BZH3` | `F766QOPU1CZJD` |
+| Galaxy S26 Ultra (SM-S948Q) | — | — | `S948QOPS1AZHL` | `S948QOPS1BZK6`（12chを実機で観測） |
 
-表の9本の純正ファームウェアを展開し、すべてでDolby E-AC-3 JOCの登録、48 kHz、チャンネル数上限16、arm64のCodec2デコーダーを確認しました。One UI 9の4機種は、実機確認済みのS26 Ultra BZK6とDolbyコア `libddp.so` のSHA-256が一致しました。Codec2のラッパーはS25 UltraとFold7で一致し、S24 Ultra、Flip7、S26 Ultraではそれぞれ異なります。One UI 8.5は機種により2種類のDolbyコアでした。
+各ビルドで `c2.dolby.eac3.decoder` のE-AC-3 JOC登録（48 kHz、チャンネル数上限16）と、arm64のデコーダーライブラリを確認しました。
 
-いずれも変換の前提となるDolbyの経路があります。ファームウェア上の上限は、実際に再生したときにApple Musicが12chを受け取ることの確認とは別です。表のS26 Ultra以外では、端末の出力先や設定まで含めた実再生をまだ確認していません。
+- One UI 7.0は6機種を照合しました。S24 Ultra、Z Fold6、Z Flip6のDolbyコア `libddp.so` とCodec2ラッパーのSHA-256がそれぞれ一致しました。
+- One UI 8.0はS24 UltraとS25 Ultraを照合しました。両機種のDolbyコアは同一で、Codec2ラッパーは機種ごとに異なります。[Samsung S24 Ultraの更新履歴](https://doc.samsungmobile.com/SM-S928Q/029872240417/jpn.html)・[Samsung S25 Ultraの更新履歴](https://doc.samsungmobile.com/SM-S938Q/032941250331/jpn.html)
+- One UI 8.5は機種により2種類のDolbyコアでした。One UI 9の4機種は、実機確認済みのS26 Ultra BZK6とDolbyコアのSHA-256が一致しました。One UI 9のCodec2ラッパーはS25 UltraとZ Fold7で一致し、S24 Ultra、Z Flip7、S26 Ultraではそれぞれ異なります。
+
+Vector版でApple Musicからの12ch入力と2ch出力を実測済みなのは、表のS26 Ultra BZK6です。ほかのビルドの表はデコーダーの登録とライブラリの照合結果を示します。元プロジェクトはGalaxy S21のOne UI 7でMagisk版の実機動作を確認しています。[元プロジェクトの動作環境](https://github.com/nanbeimerco/Galaxy-Downmixer/blob/b13b954d304d5703901d94b0d4601612924f0ff2/README.md#動作環境-requirements)
 
 Apple MusicのベースAPKとDEX入りのsplitを、音声構成メソッドの引数・戻り値とPCMプロセッサーのフィールド構造で検索します。一意に解決したあと、ホストのプロセッサーABI、フィールド型、12ch・2chのチャンネルマスクを照合します。試験には音声構成メソッドとチャンネルマスク取得メソッドの名称を変えた構成も含めています。大幅な構造変更や曖昧な一致では変換を適用しません。
 
