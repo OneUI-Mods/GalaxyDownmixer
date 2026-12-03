@@ -1,15 +1,15 @@
 plugins { id("com.android.application") version "9.5.1" }
 
 android {
-    namespace = "dev.ryuya.galaxydownmixervector"
+    namespace = "net.ryuya_dev.galaxydownmixervector"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion = "37.0.0"
     defaultConfig {
-        applicationId = "dev.ryuya.galaxydownmixervector"
+        applicationId = "net.ryuya_dev.galaxydownmixervector"
         minSdk = 31
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.3.0"
+        versionCode = 5
+        versionName = "0.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig = true }

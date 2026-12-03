@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import android.content.SharedPreferences;
 import android.content.Intent;

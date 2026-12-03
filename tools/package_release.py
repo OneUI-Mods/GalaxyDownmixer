@@ -85,7 +85,7 @@ def main():
     source = folder / f"{prefix}-source.zip"
     run("git", "archive", "--format=zip", f"--prefix={prefix}/", "-o", source, revision)
     metadata = folder / "release-metadata.json"
-    metadata.write_text(json.dumps({"packageName": "dev.ryuya.galaxydownmixervector", "versionCode": int(version_code),
+    metadata.write_text(json.dumps({"packageName": "net.ryuya_dev.galaxydownmixervector", "versionCode": int(version_code),
         "versionName": version, "commit": revision, "apk": apk.name, "sha256": sha256(apk),
         "certificateSha256": digest}, indent=2) + "\n", encoding="utf-8")
     (folder / "SHA256SUMS.txt").write_text("".join(f"{sha256(item)}  {item.name}\n" for item in

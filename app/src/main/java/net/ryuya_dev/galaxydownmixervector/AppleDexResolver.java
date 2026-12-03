@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;

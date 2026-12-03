@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import android.media.AudioAttributes;
 import android.media.AudioFormat;

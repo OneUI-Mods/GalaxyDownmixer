@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import io.github.libxposed.api.XposedInterface.ExceptionMode;
 import io.github.libxposed.api.XposedInterface.HookHandle;

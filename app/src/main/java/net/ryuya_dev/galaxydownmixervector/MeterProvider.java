@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -16,7 +16,7 @@ import java.nio.ByteOrder;
 
 /** The playing app can write level aggregates while the dashboard holds a scoped URI grant. */
 public final class MeterProvider extends ContentProvider {
-    static final Uri URI = Uri.parse("content://dev.ryuya.galaxydownmixervector.meters/active");
+    static final Uri URI = Uri.parse("content://net.ryuya_dev.galaxydownmixervector.meters/active");
     private static final Object LOCK = new Object();
     private static final int SIZE = 256;
     private static final int HEARTBEAT = 0, BEGIN = 8, END = 16, TIME = 24, VALUES = 32;

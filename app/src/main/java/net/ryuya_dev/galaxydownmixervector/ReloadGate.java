@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;

@@ -37,7 +37,7 @@
                 <TextView android:id="@+id/meter_status" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:text="@string/meter_wait"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
-                <dev.ryuya.galaxydownmixervector.MeterView android:id="@+id/meters" android:layout_width="match_parent"
+                <net.ryuya_dev.galaxydownmixervector.MeterView android:id="@+id/meters" android:layout_width="match_parent"
                     android:layout_height="180dp" android:layout_marginTop="12dp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

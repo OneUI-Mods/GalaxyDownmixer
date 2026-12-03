@@ -1,4 +1,4 @@
-package dev.ryuya.galaxydownmixervector;
+package net.ryuya_dev.galaxydownmixervector;
 
 /** Common RBJ peaking EQ, channel swap, then correction for each physical ear. */
 final class StereoCorrection {
