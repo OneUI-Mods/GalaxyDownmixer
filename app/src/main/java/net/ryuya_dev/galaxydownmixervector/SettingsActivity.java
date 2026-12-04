@@ -381,7 +381,7 @@ public final class SettingsActivity extends AppCompatActivity {
         try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
                 getAssets().open("THIRD_PARTY_NOTICES.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
             String notices = reader.lines().collect(java.util.stream.Collectors.joining("\n"));
-            View body = new MaterialAlertDialogBuilder(this).setTitle(R.string.licenses).setMessage(notices)
+            var body = new MaterialAlertDialogBuilder(this).setTitle(R.string.licenses).setMessage(notices)
                     .setPositiveButton(android.R.string.ok, null).show()
                     .findViewById(android.R.id.message);
             if (body instanceof TextView text) {
