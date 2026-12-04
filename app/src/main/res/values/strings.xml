@@ -10,8 +10,8 @@
     <string name="reload_loading">Reloading…</string>
     <string name="reload_no_target">Open Apple Music to load the module.</string>
     <string name="reload_success">Module reloaded in Apple Music.</string>
-    <string name="reload_unsupported">This Vector version cannot hot reload here.</string>
-    <string name="reload_retry">Reload could not finish. Try again after playback stops. If Apple Music still holds the audio stream, reopen it.</string>
+    <string name="reload_unsupported">This Vector version can’t hot reload here.</string>
+    <string name="reload_retry">Couldn’t finish reloading. Try again after playback stops. If Apple Music still holds the audio stream, reopen Apple Music.</string>
     <string name="about">About and credits</string>
     <string name="about_text">Version %1$s · OneUI Mods\n\nInspired by Galaxy-Downmixer by nanbeimerco. This edition integrates with Apple Music through Vector.</string>
     <string name="upstream">Original project</string>

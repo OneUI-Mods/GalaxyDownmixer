@@ -4,11 +4,12 @@
     android:layout_height="match_parent" android:fillViewport="true">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="20dp">
+        android:orientation="vertical" android:paddingHorizontal="16dp"
+        android:paddingTop="8dp" android:paddingBottom="24dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:minHeight="56dp" app:contentInsetStart="0dp" app:title="@string/app_name"
+            android:minHeight="56dp" app:contentInsetStart="4dp" app:title="@string/app_name"
             app:titleTextAppearance="@style/TextAppearance.Material3.HeadlineSmall" />
 
         <com.google.android.material.card.MaterialCardView style="@style/Widget.Material3.CardView.Filled"
@@ -20,11 +21,17 @@
                     android:minHeight="48dp" android:text="@string/enable"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp" android:text="@string/detail"
+                    android:layout_marginTop="4dp" android:text="@string/detail"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" />
                 <TextView android:id="@+id/service_status" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="16dp"
-                    android:accessibilityLiveRegion="polite" android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:accessibilityLiveRegion="polite"
+                    android:textColor="?attr/colorPrimary"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -33,9 +40,12 @@
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:padding="16dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:text="@string/meter_title" android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+                    android:text="@string/meter_title" android:accessibilityHeading="true"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
                 <TextView android:id="@+id/meter_status" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="@string/meter_wait"
+                    android:layout_height="wrap_content" android:layout_marginTop="4dp"
+                    android:text="@string/meter_wait"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
                 <net.ryuya_dev.galaxydownmixervector.MeterView android:id="@+id/meters" android:layout_width="match_parent"
                     android:layout_height="180dp" android:layout_marginTop="12dp" />
@@ -44,20 +54,30 @@
 
         <com.google.android.material.button.MaterialButton android:id="@+id/eq"
             style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="@string/eq" />
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="16dp" android:text="@string/eq" />
         <com.google.android.material.button.MaterialButton android:id="@+id/mute"
             style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/input_mute" />
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="4dp" android:text="@string/input_mute" />
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:layout_marginBottom="8dp" />
 
         <com.google.android.material.button.MaterialButton android:id="@+id/reload"
-            style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="@string/reload" />
+            style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="8dp" android:text="@string/reload" />
         <TextView android:id="@+id/reload_status" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:paddingHorizontal="4dp" android:accessibilityLiveRegion="polite"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
         <com.google.android.material.button.MaterialButton android:id="@+id/about"
             style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/about" />
+            android:layout_height="wrap_content" android:minHeight="48dp"
+            android:layout_marginTop="8dp" android:text="@string/about" />
     </LinearLayout>
 </ScrollView>
