@@ -3,7 +3,7 @@
     android:id="@+id/settings_root" android:layout_width="match_parent"
     android:layout_height="match_parent" android:fillViewport="true">
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+    <LinearLayout android:layout_width="@dimen/settings_content_width" android:layout_gravity="top|center_horizontal" android:layout_height="wrap_content"
         android:orientation="vertical" android:paddingHorizontal="16dp"
         android:paddingTop="8dp" android:paddingBottom="24dp">
 
@@ -29,7 +29,7 @@
                     android:layout_marginTop="16dp" />
                 <TextView android:id="@+id/service_status" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                    android:accessibilityLiveRegion="polite"
+                    android:accessibilityHeading="true" android:accessibilityLiveRegion="polite"
                     android:textColor="?attr/colorPrimary"
                     android:textAppearance="@style/TextAppearance.Material3.LabelLarge" />
             </LinearLayout>
@@ -41,6 +41,7 @@
                 android:orientation="vertical" android:padding="16dp">
                 <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:text="@string/meter_title" android:accessibilityHeading="true"
+                    android:textColor="?attr/colorPrimary"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
                 <TextView android:id="@+id/meter_status" android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:layout_marginTop="4dp"
