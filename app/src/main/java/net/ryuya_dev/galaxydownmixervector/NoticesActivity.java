@@ -54,7 +54,10 @@ public final class NoticesActivity extends AppCompatActivity {
         setContentView(frame);
         ViewCompat.requestApplyInsets(frame);
         try (var stream = getAssets().open("THIRD_PARTY_NOTICES.txt")) {
-            String notices = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            var buffer = new java.io.ByteArrayOutputStream();
+            byte[] chunk = new byte[8192];
+            for (int count; (count = stream.read(chunk)) != -1; ) buffer.write(chunk, 0, count);
+            String notices = buffer.toString(StandardCharsets.UTF_8.name());
             body.setText(notices);
             bar.getMenu().add(R.string.license_copy_action).setOnMenuItemClickListener(item -> {
                 var clipboard = getSystemService(ClipboardManager.class);
