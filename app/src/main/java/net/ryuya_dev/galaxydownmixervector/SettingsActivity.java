@@ -378,19 +378,7 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void showLicenses() {
-        try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
-                getAssets().open("THIRD_PARTY_NOTICES.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
-            String notices = reader.lines().collect(java.util.stream.Collectors.joining("\n"));
-            var body = new MaterialAlertDialogBuilder(this).setTitle(R.string.licenses).setMessage(notices)
-                    .setPositiveButton(android.R.string.ok, null).show()
-                    .findViewById(android.R.id.message);
-            if (body instanceof TextView text) {
-                text.setTextIsSelectable(true);
-                text.setLineSpacing(4 * getResources().getDisplayMetrics().density, 1f);
-            }
-        } catch (java.io.IOException error) {
-            openLink("https://github.com/OneUI-Mods/GalaxyDownmixer/blob/main/NOTICE");
-        }
+        startActivity(new Intent(this, NoticesActivity.class));
     }
 
     private void openLink(String url) {

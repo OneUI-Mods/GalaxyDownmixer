@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">戻る</string>
+    <string name="license_copy_action">コピー</string>
+    <string name="license_cannot_read">ライセンスを開けませんでした。</string>
+</resources>
