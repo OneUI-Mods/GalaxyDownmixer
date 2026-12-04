@@ -45,7 +45,7 @@ def main():
         ":app:lintRelease", ":app:assembleRelease", "--console=plain")
     unsigned = ROOT / "app/build/outputs/apk/release/app-release-unsigned.apk"
     manifest = output(aapt2, "dump", "badging", unsigned)
-    match = re.search(r"^package: name='dev\.ryuya\.galaxydownmixervector' versionCode='(\d+)' versionName='([0-9.]+)'", manifest)
+    match = re.search(r"^package: name='net\.ryuya_dev\.galaxydownmixervector' versionCode='(\d+)' versionName='([0-9.]+)'", manifest)
     if not match or "application-debuggable" in manifest or not re.search(
             r"^(?:minSdkVersion|sdkVersion):'31'$", manifest, re.MULTILINE):
         raise SystemExit("Unexpected release manifest.")
