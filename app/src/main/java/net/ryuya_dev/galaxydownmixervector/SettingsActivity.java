@@ -241,21 +241,28 @@ public final class SettingsActivity extends AppCompatActivity {
         body.setPadding(inset, 0, inset, 0);
         TextView help = new TextView(this);
         help.setText(R.string.eq_example);
+        help.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        help.setPadding(0, 0, 0, inset / 2);
         body.addView(help);
-        EditText preset = new EditText(this);
-        preset.setHint(R.string.eq_hint);
+        var editor = new com.google.android.material.textfield.TextInputLayout(this);
+        editor.setBoxBackgroundMode(com.google.android.material.textfield.TextInputLayout.BOX_BACKGROUND_OUTLINE);
+        editor.setHint(R.string.eq_hint);
+        EditText preset = new com.google.android.material.textfield.TextInputEditText(editor.getContext());
         preset.setMinLines(3);
         preset.setMaxLines(7);
         preset.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         preset.setText(remote.getString(DspRuntime.eqKey(profile), ""));
-        body.addView(preset);
-        MaterialButton importFile = new MaterialButton(this);
+        editor.addView(preset);
+        body.addView(editor);
+        MaterialButton importFile = new MaterialButton(this, null,
+                com.google.android.material.R.attr.materialButtonTonalStyle);
         importFile.setText(R.string.eq_import);
         importFile.setOnClickListener(view -> getPreset.launch(new String[]{"text/*", "application/octet-stream"}));
         body.addView(importFile);
         MaterialSwitch swap = new MaterialSwitch(this);
         swap.setText(R.string.eq_swap);
+        swap.setMinHeight(inset * 2);
         swap.setChecked(remote.getBoolean(DspRuntime.swapKey(profile), false));
         body.addView(swap);
 
@@ -374,8 +381,13 @@ public final class SettingsActivity extends AppCompatActivity {
         try (var reader = new java.io.BufferedReader(new java.io.InputStreamReader(
                 getAssets().open("THIRD_PARTY_NOTICES.txt"), java.nio.charset.StandardCharsets.UTF_8))) {
             String notices = reader.lines().collect(java.util.stream.Collectors.joining("\n"));
-            new MaterialAlertDialogBuilder(this).setTitle(R.string.licenses).setMessage(notices)
-                    .setPositiveButton(android.R.string.ok, null).show();
+            View body = new MaterialAlertDialogBuilder(this).setTitle(R.string.licenses).setMessage(notices)
+                    .setPositiveButton(android.R.string.ok, null).show()
+                    .findViewById(android.R.id.message);
+            if (body instanceof TextView text) {
+                text.setTextIsSelectable(true);
+                text.setLineSpacing(4 * getResources().getDisplayMetrics().density, 1f);
+            }
         } catch (java.io.IOException error) {
             openLink("https://github.com/OneUI-Mods/GalaxyDownmixer/blob/main/NOTICE");
         }
