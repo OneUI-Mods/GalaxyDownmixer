@@ -45,7 +45,7 @@ public final class SettingsActivity extends AppCompatActivity {
     private boolean visible;
     private long renewAt;
     private int lastMeterStatus;
-    private EditText presetEditor;
+    private com.google.android.material.textfield.TextInputLayout presetEditor;
     private final androidx.activity.result.ActivityResultLauncher<String[]> getPreset =
             registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::importPreset);
 
@@ -274,12 +274,12 @@ public final class SettingsActivity extends AppCompatActivity {
                 commit(remote.edit().remove(DspRuntime.eqKey(route)).remove(DspRuntime.swapKey(route))
                         .remove(DspRuntime.labelKey(route))));
         var dialog = builder.create();
-        presetEditor = preset;
-        dialog.setOnDismissListener(ignored -> { if (presetEditor == preset) presetEditor = null; });
+        presetEditor = editor;
+        dialog.setOnDismissListener(ignored -> { if (presetEditor == editor) presetEditor = null; });
         dialog.show();
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(view -> {
             String text = preset.getText().toString();
-            if (!validPreset(preset, text)) return;
+            if (!validPreset(editor, text)) return;
             var edit = remote.edit().putString(DspRuntime.eqKey(route), text).putBoolean(DspRuntime.swapKey(route), swap.isChecked());
             if (route.startsWith("device_")) edit.putString(DspRuntime.labelKey(route), label);
             commit(edit);
@@ -288,7 +288,7 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     private void importPreset(Uri uri) {
-        EditText editor = presetEditor;
+        var editor = presetEditor;
         if (uri == null || editor == null) return;
         worker.execute(() -> {
             try (var input = getContentResolver().openInputStream(uri)) {
@@ -303,7 +303,9 @@ public final class SettingsActivity extends AppCompatActivity {
                 String text = output.toString(java.nio.charset.StandardCharsets.UTF_8.name());
                 runOnUiThread(() -> {
                     if (editor == presetEditor && !isDestroyed()) {
-                        editor.setText(text);
+                        var field = editor.getEditText();
+                        if (field == null) return;
+                        field.setText(text);
                         validPreset(editor, text);
                     }
                 });
@@ -313,8 +315,12 @@ public final class SettingsActivity extends AppCompatActivity {
         });
     }
 
-    private boolean validPreset(EditText editor, String text) {
-        try { EqProfile.parse(text); return true; }
+    private boolean validPreset(com.google.android.material.textfield.TextInputLayout editor, String text) {
+        try {
+            EqProfile.parse(text);
+            editor.setError(null);
+            return true;
+        }
         catch (IllegalArgumentException error) {
             editor.setError(getString(R.string.eq_invalid, Integer.parseInt(error.getMessage())));
             return false;
