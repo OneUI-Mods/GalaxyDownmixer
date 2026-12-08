@@ -1,5 +1,7 @@
 # Galaxy Downmixer
 
+[日本語](README.md) · [English](README.en.md)
+
 Apple MusicのDolby Atmos再生で12ch PCMが出力される場合に、ステレオへ変換するOneUI ModsのVectorモジュールです。通常のステレオ再生はそのまま通ります。
 
 ## 開発の背景
@@ -14,24 +16,22 @@ OneUI Mods版でもこの考え方を採用しています。Vectorを使い、A
 2. VectorでGalaxy Downmixerを有効にし、Apple Musicに適用します。
 3. Galaxy Downmixerを開いて変換をオンにし、Apple MusicでDolby Atmos対応曲を再生します。
 
-署名の異なる0.1.0の個人向け試験APKから移行するときは、試験版の削除後に公開版をインストールしてください。
+パッケージ名が異なる旧版（v0.3.0以前や0.1.0の試験APK）から移行するときは、旧版を削除してから最新版をインストールし、Vectorで対象を選び直してください。
 
-## 音声コントロール（0.3.0試験版）
-
-この機能を使う場合は[0.3.0プレリリース](https://github.com/OneUI-Mods/GalaxyDownmixer/releases/tag/v0.3.0)を選んでください。
+## 音声コントロール
 
 - 対応する12ch PCMを変換中は、入力12chと出力2chのPeak・RMSメーターを表示します。
 - 入力チャンネルを個別にミュートできます。
 - Equalizer APO形式の共通PEQと左右独立PEQ、左右の出力入れ替えに対応します。
 - 出力機器の種類や接続した機器ごとにプリセットを切り替えます。
 
-補正とメーターの対象は、このモジュールがApple Musicでダウンミックスした音声です。端末全体の音声に適用する機能はまだありません。使い方と試験範囲は[音声コントロールの記録](docs/audio-controls.md)を参照してください。
+補正とメーターの対象は、このモジュールがApple Musicでダウンミックスした音声です。端末全体の音声に適用する機能はありません。詳細な使い方は[音声コントロールの記録](docs/audio-controls.md)を参照してください。
 
 ## 対応環境
 
 - Android 12（API 31）以降と、libxposed API 102を利用できるVectorが必要です。機種名、One UIのバージョン、ビルド番号で制限しません。
 - Apple Music側の音声構造をDexKitと実行時の照合で確認します。デコーダーが対応する12ch PCMを渡す場合に変換します。互換性を確認できない経路は通常の再生処理を使います。
-- Galaxy S26 UltraのOne UI 9でApple Music 7.0.3の12ch→2chを試験版で実測しました。0.2.0ではAndroid 12・15・16・17のAOSP環境で同じApple Music APKの検出と変換を検証しました。詳細は[互換性の検証記録](docs/compatibility.md)にあります。
+- 検証済みの環境や詳細は[互換性の検証記録](docs/compatibility.md)を参照してください。
 
 ## ホット更新
 
