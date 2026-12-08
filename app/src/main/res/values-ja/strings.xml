@@ -40,4 +40,9 @@
     <string name="eq_file_failed">EQプリセットを読み込めませんでした。</string>
     <string name="eq_inherit">標準プリセットを使用</string>
     <string name="save">保存</string>
+    <string name="guard_title">クラッシュ保護</string>
+    <string name="guard_normal">Apple Musicのフック保護状態は正常です。</string>
+    <string name="guard_blocked">連続クラッシュを検知したため、Apple Musicのフックを停止しています。リセットすると次回起動時から復帰します。</string>
+    <string name="guard_reset">保護状態をリセット</string>
+    <string name="guard_reset_done">保護状態をリセットしました。Apple Musicを再起動するとフックが再開されます。</string>
 </resources>

@@ -40,4 +40,9 @@
     <string name="eq_file_failed">Could not read the EQ preset.</string>
     <string name="eq_inherit">Use default preset</string>
     <string name="save">Save</string>
+    <string name="guard_title">Crash protection</string>
+    <string name="guard_normal">Apple Music hook protection is normal.</string>
+    <string name="guard_blocked">Hooks are paused after repeated Apple Music crashes. Reset to re-enable on next launch.</string>
+    <string name="guard_reset">Reset crash protection</string>
+    <string name="guard_reset_done">Crash protection reset. Reopen Apple Music to resume hooks.</string>
 </resources>

@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 public final class SettingsActivity extends AppCompatActivity {
     static final String GROUP = "downmixer";
     static final String ENABLED = "enabled";
+    static final String GUARD_RESET_EPOCH = "guard_reset_epoch";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private XposedService activeService;
     private SharedPreferences preferences;
@@ -35,6 +36,8 @@ public final class SettingsActivity extends AppCompatActivity {
     private MaterialButton reload;
     private TextView status;
     private TextView reloadStatus;
+    private TextView guardStatus;
+    private MaterialButton guardReset;
     private boolean reloading;
     private MeterView meters;
     private TextView meterStatus;
@@ -67,6 +70,8 @@ public final class SettingsActivity extends AppCompatActivity {
         status = findViewById(R.id.service_status);
         reload = findViewById(R.id.reload);
         reloadStatus = findViewById(R.id.reload_status);
+        guardStatus = findViewById(R.id.guard_status);
+        guardReset = findViewById(R.id.guard_reset);
         eq = findViewById(R.id.eq);
         mute = findViewById(R.id.mute);
         meters = findViewById(R.id.meters);
@@ -74,6 +79,7 @@ public final class SettingsActivity extends AppCompatActivity {
         eq.setOnClickListener(view -> chooseProfile());
         mute.setOnClickListener(view -> chooseMutes());
         reload.setOnClickListener(view -> reload());
+        guardReset.setOnClickListener(view -> resetCrashGuard());
         findViewById(R.id.about).setOnClickListener(view -> showAbout());
         render(false, R.string.connect);
         XposedServiceHelper.registerListener(new ConnectionListener(this));
@@ -84,6 +90,7 @@ public final class SettingsActivity extends AppCompatActivity {
         visible = true;
         reader = MeterProvider.start(getApplicationContext());
         renewAt = 0;
+        updateGuardStatus();
         updateMeter();
     }
 
@@ -172,6 +179,8 @@ public final class SettingsActivity extends AppCompatActivity {
         eq.setEnabled(preferences != null);
         mute.setEnabled(preferences != null);
         reload.setEnabled(activeService != null && preferences != null && !reloading);
+        guardReset.setEnabled(preferences != null);
+        updateGuardStatus();
         toggle.setOnCheckedChangeListener((button, checked) -> {
             SharedPreferences remote = preferences;
             if (remote == null || isDestroyed()) return;
@@ -332,6 +341,37 @@ public final class SettingsActivity extends AppCompatActivity {
             try { if (edit.commit()) return; }
             catch (RuntimeException ignored) { }
             runOnUiThread(() -> toast(R.string.save_failed));
+        });
+    }
+
+    private void updateGuardStatus() {
+        if (guardStatus == null) return;
+        boolean blocked = MeterProvider.isGuardBlocked(this);
+        guardStatus.setText(blocked ? R.string.guard_blocked : R.string.guard_normal);
+    }
+
+    /** RemotePreferences の reset_epoch を更新し、ローカルの保護状態表示をクリアする。 */
+    private void resetCrashGuard() {
+        SharedPreferences remote = preferences;
+        if (remote == null || isDestroyed()) return;
+        guardReset.setEnabled(false);
+        worker.execute(() -> {
+            boolean saved;
+            try {
+                long nextEpoch = remote.getLong(GUARD_RESET_EPOCH, 0L) + 1L;
+                saved = remote.edit().putLong(GUARD_RESET_EPOCH, nextEpoch).commit();
+                if (saved) {
+                    MeterProvider.clearGuardBlocked(getApplicationContext());
+                }
+            } catch (RuntimeException error) {
+                saved = false;
+            }
+            boolean success = saved;
+            runOnUiThread(() -> {
+                if (isDestroyed()) return;
+                guardReset.setEnabled(preferences != null);
+                guardStatus.setText(success ? R.string.guard_reset_done : R.string.save_failed);
+            });
         });
     }
 

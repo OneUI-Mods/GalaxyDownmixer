@@ -1,13 +1,16 @@
 package net.ryuya_dev.galaxydownmixervector;
 
 import android.content.ContentProvider;
+import android.content.ContentProviderClient;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.RemoteException;
 import android.os.SharedMemory;
 import android.os.SystemClock;
 import android.system.ErrnoException;
@@ -17,6 +20,11 @@ import java.nio.ByteOrder;
 /** The playing app can write level aggregates while the dashboard holds a scoped URI grant. */
 public final class MeterProvider extends ContentProvider {
     static final Uri URI = Uri.parse("content://net.ryuya_dev.galaxydownmixervector.meters/active");
+    static final String METHOD_REPORT_GUARD = "report_guard";
+    static final String KEY_GUARD_BLOCKED = "guard_blocked";
+    static final String KEY_GUARD_CRASH_COUNT = "guard_crash_count";
+    static final String KEY_GUARD_REASON = "guard_reason";
+    private static final String GUARD_PREFS_NAME = "downmixer_guard_ui";
     private static final Object LOCK = new Object();
     private static final int SIZE = 256;
     private static final int HEARTBEAT = 0, BEGIN = 8, END = 16, TIME = 24, VALUES = 32;
@@ -42,19 +50,69 @@ public final class MeterProvider extends ContentProvider {
     }
 
     @Override public Bundle call(String method, String arg, Bundle extras) {
-        if (!"attach".equals(method) || !HookEntry.TARGET.equals(getCallingPackage())) throw new SecurityException();
+        if (!HookEntry.TARGET.equals(getCallingPackage())) throw new SecurityException();
+        Context owner = getContext();
+        if (owner == null) throw new SecurityException();
         try {
-            int uid = getContext().getPackageManager().getPackageUid(HookEntry.TARGET, 0);
+            int uid = owner.getPackageManager().getPackageUid(HookEntry.TARGET, 0);
             if (uid != Binder.getCallingUid()) throw new SecurityException();
         } catch (android.content.pm.PackageManager.NameNotFoundException failure) {
             throw new SecurityException(failure);
         }
+        if (METHOD_REPORT_GUARD.equals(method)) {
+            boolean blocked = extras != null && extras.getBoolean(KEY_GUARD_BLOCKED, false);
+            int crashCount = extras != null ? extras.getInt(KEY_GUARD_CRASH_COUNT, 0) : 0;
+            String reason = extras != null ? extras.getString(KEY_GUARD_REASON, "") : "";
+            guardPreferences(owner).edit()
+                    .putBoolean(KEY_GUARD_BLOCKED, blocked)
+                    .putInt(KEY_GUARD_CRASH_COUNT, crashCount)
+                    .putString(KEY_GUARD_REASON, reason != null ? reason : "")
+                    .commit();
+            return Bundle.EMPTY;
+        }
+        if (!"attach".equals(method)) throw new SecurityException();
         synchronized (LOCK) {
             if (shared == null) return Bundle.EMPTY;
             Bundle result = new Bundle();
             result.putParcelable("frames", shared);
             return result;
         }
+    }
+
+    /** ホスト（Apple Music）側から不安定クライアント経由で CrashGuard ブロック状態を安全に通知する。 */
+    static void reportGuardStatus(Context context, boolean blocked, int crashCount, String reason) {
+        Bundle args = new Bundle();
+        args.putBoolean(KEY_GUARD_BLOCKED, blocked);
+        args.putInt(KEY_GUARD_CRASH_COUNT, crashCount);
+        args.putString(KEY_GUARD_REASON, reason != null ? reason : "");
+        try (ContentProviderClient client = context.getContentResolver().acquireUnstableContentProviderClient(URI)) {
+            if (client != null) {
+                client.call(METHOD_REPORT_GUARD, null, args);
+            }
+        } catch (RemoteException | RuntimeException ignored) {
+            // 通知失敗はホスト側の再生動作へ一切影響させない
+        }
+    }
+
+    /** アプリ UI 側：Apple Music の保護抑止が発動中か読み取る。 */
+    static boolean isGuardBlocked(Context context) {
+        return guardPreferences(context).getBoolean(KEY_GUARD_BLOCKED, false);
+    }
+
+    /** アプリ UI 側：手動リセット時にローカルの保護抑止表示フラグを同期クリアする。 */
+    static void clearGuardBlocked(Context context) {
+        guardPreferences(context).edit()
+                .putBoolean(KEY_GUARD_BLOCKED, false)
+                .putInt(KEY_GUARD_CRASH_COUNT, 0)
+                .remove(KEY_GUARD_REASON)
+                .commit();
+    }
+
+    private static SharedPreferences guardPreferences(Context context) {
+        Context deContext = context.isDeviceProtectedStorage()
+                ? context
+                : context.createDeviceProtectedStorageContext();
+        return deContext.getSharedPreferences(GUARD_PREFS_NAME, Context.MODE_PRIVATE);
     }
 
     @Override public boolean onCreate() { return true; }
