@@ -8,8 +8,8 @@ android {
         applicationId = "net.ryuya_dev.galaxydownmixervector"
         minSdk = 31
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.3.7"
+        versionCode = 12
+        versionName = "0.3.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { buildConfig = true }
