@@ -12,12 +12,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.color.DynamicColors;
 import com.google.android.material.textview.MaterialTextView;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 public final class NoticesActivity extends AppCompatActivity {
     @Override protected void onCreate(Bundle state) {
+        DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(state);
         EdgeToEdge.enable(this);
         var frame = new FrameLayout(this);
