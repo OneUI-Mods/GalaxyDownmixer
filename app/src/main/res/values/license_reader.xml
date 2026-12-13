@@ -2,5 +2,5 @@
     <item name="notices_scroll" type="id"/>
     <string name="license_back_action">Back</string>
     <string name="license_copy_action">Copy</string>
-    <string name="license_cannot_read">The license could not be opened.</string>
+    <string name="license_cannot_read">Unable to open this license.</string>
 </resources>

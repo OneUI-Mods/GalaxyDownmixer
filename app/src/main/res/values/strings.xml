@@ -16,7 +16,7 @@
     <string name="about">About and credits</string>
     <string name="about_text">Version %1$s · OneUI Mods\n\nInspired by Galaxy-Downmixer by nanbeimerco. This edition integrates with Apple Music through Vector.</string>
     <string name="upstream">Original project</string>
-    <string name="licenses">Licenses</string>
+    <string name="licenses">Open-source licenses</string>
     <string name="link_unavailable">Could not open the link.</string>
     <string name="meter_title">7.1.4 input and stereo output</string>
     <string name="meter_wait">Waiting for the next 7.1.4 PCM stream from Apple Music.</string>

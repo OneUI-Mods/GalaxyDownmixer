@@ -56,9 +56,10 @@ public final class SettingsActivity extends AppCompatActivity {
             R.string.profile_wired, R.string.profile_bluetooth, R.string.profile_usb};
 
     @Override public void onCreate(Bundle state) {
+        if (AppTheme.isMaterialYouEnabled(this)) DynamicColors.applyToActivityIfAvailable(this);
         super.onCreate(state);
-        DynamicColors.applyToActivityIfAvailable(this);
         setContentView(R.layout.activity_settings);
+        AppTheme.bind(this);
         var root = findViewById(R.id.settings_root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
             var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()

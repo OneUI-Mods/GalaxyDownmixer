@@ -106,6 +106,8 @@
             android:textColor="?attr/colorOnSurfaceVariant"
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
 
+        <include layout="@layout/material_you_card" />
+
         <com.google.android.material.button.MaterialButton android:id="@+id/about"
             style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:minHeight="48dp"

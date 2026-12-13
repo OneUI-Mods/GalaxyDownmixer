@@ -16,7 +16,7 @@
     <string name="about">アプリ情報・クレジット</string>
     <string name="about_text">バージョン %1$s · OneUI Mods\n\nnanbeimercoのGalaxy-Downmixerを参考に、VectorでApple Musicに組み込みました。</string>
     <string name="upstream">元のプロジェクト</string>
-    <string name="licenses">ライセンス</string>
+    <string name="licenses">オープンソースライセンス</string>
     <string name="link_unavailable">リンクを開けませんでした。</string>
     <string name="meter_title">7.1.4ch入力とステレオ出力</string>
     <string name="meter_wait">Apple Musicの7.1.4ch PCM入力を待っています。</string>
