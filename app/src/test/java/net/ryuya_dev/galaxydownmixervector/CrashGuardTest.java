@@ -40,6 +40,30 @@ public final class CrashGuardTest {
         assertFalse(guard.evaluateAndArm(GEN_V1, 105, t0 + 20_000L, List.of(), 0L).allowed());
     }
 
+    @Test public void ignoresRepeatedSystemExitsBeforeMarkHealthy() {
+        CrashGuard guard = new CrashGuard(tempFolder.getRoot());
+        long startMs = 1_700_000_000_000L;
+        int pid = 501;
+        assertTrue(guard.evaluateAndArm(GEN_V1, pid, startMs, List.of(), 0L).allowed());
+
+        // 各理由で起動から 4 秒後に終了し、markHealthy を呼ばずに次の起動を評価する。
+        for (int reason : List.of(ApplicationExitInfo.REASON_OTHER,
+                ApplicationExitInfo.REASON_FREEZER, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE)) {
+            for (int attempt = 1; attempt <= 4; attempt++) {
+                CrashGuard.ExitRecord exit = new CrashGuard.ExitRecord(pid, reason,
+                        ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, startMs + 4_000L);
+                pid++;
+                startMs += 5_000L;
+                CrashGuard.ArmResult result = guard.evaluateAndArm(GEN_V1, pid, startMs, List.of(exit), 0L);
+
+                String message = "終了理由 " + reason + " の " + attempt + " 回目";
+                assertEquals(message, 0, result.crashCount());
+                assertTrue(message, result.allowed());
+                assertFalse(message, result.blocked());
+            }
+        }
+    }
+
     @Test public void countsCrashAndForegroundAnrButIgnoresBenignAndBackgroundAnr() {
         CrashGuard guard = new CrashGuard(tempFolder.getRoot());
         long t0 = 1_700_000_000_000L;

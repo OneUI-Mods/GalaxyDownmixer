@@ -414,6 +414,10 @@ final class CrashGuard {
                     ApplicationExitInfo.REASON_PERMISSION_CHANGE,
                     ApplicationExitInfo.REASON_PACKAGE_STATE_CHANGE,
                     ApplicationExitInfo.REASON_PACKAGE_UPDATED -> true;
+            // 空プロセス回収・Freezer 停止・過剰リソース回収による通常終了をクラッシュに誤計上しない。
+            case ApplicationExitInfo.REASON_OTHER,
+                    ApplicationExitInfo.REASON_FREEZER,
+                    ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> true;
             case ApplicationExitInfo.REASON_ANR ->
                     record.importance() > ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE;
             default -> false;
