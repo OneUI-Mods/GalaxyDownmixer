@@ -5,8 +5,11 @@ import android.media.AudioFormat;
 import android.media.AudioTrack;
 import android.os.Build;
 import androidx.annotation.RequiresApi;
+import dev.ryuya.xposedkit.AutoDeoptSession;
+import dev.ryuya.xposedkit.InlineDeoptimizer;
 import io.github.libxposed.api.XposedModule;
 import java.lang.reflect.Method;
+import java.util.List;
 
 /** Applies Android's per-track spatialization preference only to our stereo track. */
 final class TrackRouting {
@@ -16,7 +19,7 @@ final class TrackRouting {
 
     TrackRouting(SinkBinding binding, DspRuntime runtime) { this.binding = binding; this.runtime = runtime; }
 
-    void install(XposedModule module, ClassLoader loader, HookInstaller hooks)
+    void install(XposedModule module, ClassLoader loader, HookInstaller hooks, AutoDeoptSession deoptSession)
             throws ReflectiveOperationException {
         Class<?> config = binding.configurationClass;
         Class<?> attributes = loader.loadClass(binding.configure.getDeclaringClass().getPackage().getName()
@@ -49,9 +52,13 @@ final class TrackRouting {
         hooks.add(reuses, "apple-music-matrix-track-reuse", chain ->
                 binding.hasMatrix(chain.getThisObject()) != binding.hasMatrix(chain.getArg(0))
                         ? false : chain.proceed());
-        module.deoptimize(createV21);
-        module.deoptimize(initialize);
-        module.deoptimize(handleBuffer);
+        List<Method> targets = List.of(createV21, initialize, handleBuffer);
+        if (deoptSession != null) {
+            deoptSession.deoptimizeSync(targets);
+            deoptSession.deoptimizeClassesSync(sink, config);
+        } else {
+            InlineDeoptimizer.deoptimizeExecutables(module, targets);
+        }
     }
 
     @RequiresApi(32)

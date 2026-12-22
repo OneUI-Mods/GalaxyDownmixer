@@ -3,8 +3,10 @@ package net.ryuya_dev.galaxydownmixervector;
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.os.Process;
 import android.util.Log;
+import dev.ryuya.xposedkit.AutoDeoptSession;
 import io.github.libxposed.api.XposedInterface.ExceptionMode;
 import io.github.libxposed.api.XposedInterface.HookHandle;
 import io.github.libxposed.api.XposedModule;
@@ -27,15 +29,23 @@ public final class HookEntry extends XposedModule {
     private volatile Method installed;
     private volatile SharedPreferences preferences;
     private volatile CrashGuard crashGuard;
+    private volatile AutoDeoptSession deoptSession;
     private volatile boolean retired;
+    private Method bootstrapAttach;
     private boolean targetProcess;
     private boolean attempted;
 
     @Override public void onModuleLoaded(ModuleLoadedParam param) {
         targetProcess = TARGET.equals(param.getProcessName());
+        AppleDexResolver.configureModule(safeModuleInfo());
+    }
+
+    private ApplicationInfo safeModuleInfo() {
         try {
-            AppleDexResolver.configureModule(getModuleApplicationInfo());
-        } catch (RuntimeException ignored) { }
+            return getModuleApplicationInfo();
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     @Override public synchronized void onPackageReady(PackageReadyParam param) {
@@ -55,6 +65,8 @@ public final class HookEntry extends XposedModule {
                 }
                 return result;
             });
+            // セッション作成前に登録したフックも、後から呼び出し元の解析対象に含める。
+            bootstrapAttach = attach;
         } catch (ReflectiveOperationException | RuntimeException error) {
             Log.w(TAG, "Could not hook Application.attach for Apple Music bootstrap", error);
         }
@@ -167,10 +179,19 @@ public final class HookEntry extends XposedModule {
         scanner.start();
     }
 
+    private void retireDeoptSession() {
+        AutoDeoptSession session = deoptSession;
+        if (session != null) {
+            session.retire();
+            deoptSession = null;
+        }
+    }
+
     @Override public boolean onHotReloading(HotReloadingParam param) {
         Method hostMethod = installed;
         if (hostMethod == null || !gate.retire()) return false;
         retired = true;
+        retireDeoptSession();
         CrashGuard guard = crashGuard;
         if (guard != null) guard.cancelHealthyTimer();
         param.setSavedInstanceState(new Object[]{hostMethod, dsp.context()});
@@ -180,9 +201,7 @@ public final class HookEntry extends XposedModule {
     }
 
     @Override public void onHotReloaded(HotReloadedParam param) {
-        try {
-            AppleDexResolver.configureModule(getModuleApplicationInfo());
-        } catch (RuntimeException ignored) { }
+        AppleDexResolver.configureModule(safeModuleInfo());
         if (!TARGET.equals(param.getProcessName()) || !(param.getSavedInstanceState() instanceof Object[] state)
                 || state.length < 1 || state.length > 2 || !(state[0] instanceof Method method)) {
             param.getOldHookHandles().forEach(HookHandle::unhook);
@@ -207,16 +226,25 @@ public final class HookEntry extends XposedModule {
 
     private synchronized void install(SinkBinding binding, List<HookHandle> previous) throws ReflectiveOperationException {
         if (retired) return;
-        var hooks = new HookInstaller(this, previous);
+        retireDeoptSession();
+        ClassLoader loader = binding.configure.getDeclaringClass().getClassLoader();
+        if (loader == null) loader = HookEntry.class.getClassLoader();
+        AutoDeoptSession session = new AutoDeoptSession(
+                this, loader, safeModuleInfo(), BuildConfig.VERSION_CODE, "apple_music_pcm", TAG);
+        var hooks = new HookInstaller(this, previous, session);
         try {
+            if (bootstrapAttach != null) session.record(bootstrapAttach);
             if (dsp.context() == null) {
                 hooks.add(Application.class.getDeclaredMethod("attach", Context.class), "apple-music-meter-context", chain -> {
                     Object result = chain.proceed();
-                    if (chain.getThisObject() instanceof Application app && TARGET.equals(app.getPackageName())) dsp.context(app);
+                    if (chain.getThisObject() instanceof Application app && TARGET.equals(app.getPackageName())) {
+                        dsp.context(app);
+                        if (deoptSession == session) session.scheduleCallGraph(app);
+                    }
                     return result;
                 });
             }
-            new TrackRouting(binding, dsp).install(this, binding.configure.getDeclaringClass().getClassLoader(), hooks);
+            new TrackRouting(binding, dsp).install(this, loader, hooks, session);
             hooks.add(binding.configure, "apple-music-stereo-matrix", chain -> {
                 if (!SinkBinding.accepts((Integer) chain.getArg(0), (Integer) chain.getArg(1),
                         (Integer) chain.getArg(2), chain.getArg(4)) || !gate.enter()) {
@@ -245,10 +273,15 @@ public final class HookEntry extends XposedModule {
                 }
             });
             hooks.finish();
+            deoptSession = session;
+            Context ctx = dsp.context();
+            if (ctx != null) session.scheduleCallGraph(ctx);
             gate.open();
             installed = binding.configure;
             Log.i(TAG, "Apple Music PCM hook ready, version=" + BuildConfig.VERSION_NAME);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+            session.retire();
+            deoptSession = null;
             hooks.clear();
             throw error;
         }

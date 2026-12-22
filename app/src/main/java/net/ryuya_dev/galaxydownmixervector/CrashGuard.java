@@ -8,6 +8,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
+import dev.ryuya.xposedkit.CrashGuardPolicy;
+import dev.ryuya.xposedkit.CrashGuardState;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -34,8 +36,8 @@ final class CrashGuard {
     static final String GUARD_SUBDIR = "galaxydownmixer_guard";
     static final String GUARD_FILE_NAME = "guard.properties";
     static final long HEALTHY_DELAY_MS = 15_000L;
-    static final long WINDOW_MS = 600_000L;
-    static final int MAX_CRASHES = 3;
+    static final long WINDOW_MS = CrashGuardPolicy.DEFAULT_STRIKE_WINDOW_MS;
+    static final int MAX_CRASHES = CrashGuardPolicy.DEFAULT_MAX_STRIKES;
 
     private static final String PROP_MODULE_VERSION = "module_version";
     private static final String PROP_HOST_VERSION = "host_version";
@@ -51,6 +53,10 @@ final class CrashGuard {
 
     /** 世代判定に使用するモジュール・Apple Music・OS のバージョン情報。 */
     record Generation(int moduleVersion, long hostVersion, String buildFingerprint) { }
+
+    private static String scopeSignature(Generation generation) {
+        return generation.hostVersion() + "|" + generation.buildFingerprint();
+    }
 
     /** ApplicationExitInfo のテスト可能な軽量表現。 */
     record ExitRecord(int pid, int reason, int importance, long timestampMs) { }
@@ -164,6 +170,26 @@ final class CrashGuard {
         return withFileLock(() -> evaluateAndArmUnlocked(generation, currentPid, nowMs, exits, remoteResetEpoch));
     }
 
+    private static GuardState healthyState(
+            Generation generation, long effectiveEpoch, int pid, long inFlightAtMs, long lastExitTimestamp
+    ) {
+        CrashGuardState healthy = CrashGuardPolicy.evaluateHealthy(
+                generation.moduleVersion(), scopeSignature(generation), effectiveEpoch);
+        return new GuardState(
+                healthy.getModuleVersion(),
+                generation.hostVersion(),
+                generation.buildFingerprint(),
+                healthy.getResetEpoch(),
+                healthy.getDisabled(),
+                "",
+                false,
+                pid,
+                inFlightAtMs,
+                lastExitTimestamp,
+                List.of()
+        );
+    }
+
     private ArmResult evaluateAndArmUnlocked(
             Generation generation,
             int currentPid,
@@ -181,19 +207,8 @@ final class CrashGuard {
                         || state.hostVersion() != generation.hostVersion()
                         || !state.buildFingerprint().equals(generation.buildFingerprint())
         )) {
-            state = new GuardState(
-                    generation.moduleVersion(),
-                    generation.hostVersion(),
-                    generation.buildFingerprint(),
-                    Math.max(state.resetEpoch(), remoteResetEpoch),
-                    false,
-                    "",
-                    false,
-                    0,
-                    0L,
-                    maxExitTimestamp(exits, nowMs),
-                    List.of()
-            );
+            state = healthyState(generation, Math.max(state.resetEpoch(), remoteResetEpoch),
+                    0, 0L, maxExitTimestamp(exits, nowMs));
             resetByGeneration = true;
         } else if (!state.hasGeneration()) {
             state = new GuardState(
@@ -213,19 +228,8 @@ final class CrashGuard {
 
         // RemotePreferences の resetEpoch 更新を検知した場合は世代情報を保持したまま解除する
         if (remoteResetEpoch > state.resetEpoch()) {
-            state = new GuardState(
-                    state.moduleVersion(),
-                    state.hostVersion(),
-                    state.buildFingerprint(),
-                    remoteResetEpoch,
-                    false,
-                    "",
-                    false,
-                    0,
-                    0L,
-                    Math.max(state.lastExitTimestamp(), maxExitTimestamp(exits, nowMs)),
-                    List.of()
-            );
+            state = healthyState(generation, remoteResetEpoch, 0, 0L,
+                    Math.max(state.lastExitTimestamp(), maxExitTimestamp(exits, nowMs)));
             resetByEpoch = true;
         }
 
@@ -280,11 +284,26 @@ final class CrashGuard {
                 activeWindow.add(ts);
             }
         }
+        boolean blocked;
         if (crashReason != null) {
+            String signature = scopeSignature(generation);
+            CrashGuardState currentKitState = new CrashGuardState(
+                    state.moduleVersion(), signature, activeWindow.size(), state.blocked(), state.resetEpoch(),
+                    activeWindow.isEmpty() ? 0L : activeWindow.get(activeWindow.size() - 1),
+                    activeWindow.isEmpty() ? 0L : activeWindow.get(0)
+            );
+            // 前回の終了を評価するため、今回の試行可否ではなく加算後の抑止状態を使う。
+            CrashGuardState next = CrashGuardPolicy.evaluateBegin(
+                    currentKitState, state.moduleVersion(), signature, state.resetEpoch(), nowMs, maxCrashes, windowMs
+            ).getSecond();
+            blocked = next.getDisabled();
             activeWindow.add(crashTimeMs);
+        } else {
+            // 新しいクラッシュがない場合は保存済みの履歴だけで判定する。
+            blocked = activeWindow.size() >= maxCrashes;
         }
 
-        if (activeWindow.size() >= maxCrashes) {
+        if (blocked) {
             String finalReason = crashReason != null && !crashReason.isEmpty()
                     ? crashReason
                     : (!state.blockReason().isEmpty() ? state.blockReason() : "consecutive_crashes");
@@ -332,19 +351,9 @@ final class CrashGuard {
         return withFileLock(() -> {
             GuardState state = readStateUnlocked();
             if (state.blocked() || state.inFlightPid() != currentPid) return false;
-            GuardState updated = new GuardState(
-                    state.moduleVersion(),
-                    state.hostVersion(),
-                    state.buildFingerprint(),
-                    state.resetEpoch(),
-                    false,
-                    "",
-                    false,
-                    state.inFlightPid(),
-                    state.inFlightAtMs(),
-                    state.lastExitTimestamp(),
-                    List.of()
-            );
+            Generation generation = new Generation(state.moduleVersion(), state.hostVersion(), state.buildFingerprint());
+            GuardState updated = healthyState(generation, state.resetEpoch(),
+                    state.inFlightPid(), state.inFlightAtMs(), state.lastExitTimestamp());
             writeStateUnlocked(updated);
             return true;
         });
