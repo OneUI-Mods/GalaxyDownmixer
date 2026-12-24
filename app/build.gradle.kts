@@ -8,8 +8,8 @@ android {
         applicationId = "net.ryuya_dev.galaxydownmixervector"
         minSdk = 31
         targetSdk = 37
-        versionCode = 17
-        versionName = "0.3.13"
+        versionCode = 18
+        versionName = "0.3.14"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // 実機 Galaxy (64bit arm64-v8a) 専用のため libdexkit.so 等の不要 ABI を除外
@@ -67,9 +67,10 @@ android {
 dependencies {
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
-    implementation("dev.ryuya.xposedkit:xposed-runtime-kit:0.1.0")
+    implementation("dev.ryuya.xposedkit:xposed-runtime-kit:0.2.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.luckypray:dexkit:2.3.0")
+    testImplementation("io.github.libxposed:api:102.0.0")
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

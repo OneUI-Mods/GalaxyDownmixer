@@ -75,7 +75,7 @@ def main():
         required = {"assets/THIRD_PARTY_NOTICES.txt", "assets/licenses/Apache-2.0.txt",
                     "assets/licenses/DexKit-Core-LGPL-3.0.txt", "assets/licenses/GPL-3.0.txt",
                     "META-INF/xposed/scope.list", "META-INF/xposed/java_init.list",
-                    "lib/arm64-v8a/libdexkit.so", "lib/x86_64/libdexkit.so"}
+                    "lib/arm64-v8a/libdexkit.so"}
         if not required.issubset(archive.namelist()):
             raise SystemExit(f"Release entries missing: {required.difference(archive.namelist())}")
         assert archive.read("META-INF/xposed/scope.list").strip() == b"com.apple.android.music"
