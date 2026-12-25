@@ -8,8 +8,8 @@ android {
         applicationId = "net.ryuya_dev.galaxydownmixervector"
         minSdk = 31
         targetSdk = 37
-        versionCode = 18
-        versionName = "0.3.14"
+        versionCode = 19
+        versionName = "0.3.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // 実機 Galaxy (64bit arm64-v8a) 専用のため libdexkit.so 等の不要 ABI を除外
