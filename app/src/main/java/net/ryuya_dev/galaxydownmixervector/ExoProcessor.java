@@ -15,6 +15,7 @@ final class ExoProcessor implements InvocationHandler {
     private MatrixDownmixer running;
     private ByteBuffer output;
     private ByteBuffer storage;
+    private ByteBuffer tail;
     private boolean ended;
     private final DspRuntime runtime;
     private final MatrixMeter meter = new MatrixMeter();
@@ -25,7 +26,7 @@ final class ExoProcessor implements InvocationHandler {
     ExoProcessor(Shape shape, DspRuntime runtime) {
         this.shape = shape;
         this.runtime = runtime;
-        output = storage = shape.empty;
+        output = storage = tail = shape.empty;
     }
 
     Object asHostProcessor() {
@@ -48,15 +49,27 @@ final class ExoProcessor implements InvocationHandler {
                 yield null;
             }
             case "getOutput" -> {
-                ByteBuffer result = output;
-                output = shape.empty;
+                if (output.hasRemaining()) {
+                    ByteBuffer result = output;
+                    output = shape.empty;
+                    yield result;
+                }
+                ByteBuffer result = tail;
+                tail = shape.empty;
                 yield result;
             }
             case "queueEndOfStream" -> {
+                if (!ended && running != null && running.tailBytes() > 0) {
+                    // 未取得の通常出力と、ホストへ渡した直後のバッファを上書きしない。
+                    tail = ByteBuffer.allocateDirect(running.tailBytes()).order(ByteOrder.LITTLE_ENDIAN);
+                    running.drain(tail);
+                    tail.flip();
+                    if (meterWriter != null) meter.publish(meterWriter);
+                }
                 ended = true;
                 yield null;
             }
-            case "isEnded" -> ended && !output.hasRemaining();
+            case "isEnded" -> ended && !output.hasRemaining() && !tail.hasRemaining();
             case "flush" -> {
                 flush();
                 yield null;
@@ -81,9 +94,10 @@ final class ExoProcessor implements InvocationHandler {
         pending = null;
         if (channels != MatrixDownmixer.CHANNELS || rate < 32_000 || rate > 192_000
                 || (encoding != MatrixDownmixer.PCM_16 && encoding != MatrixDownmixer.PCM_FLOAT)) {
-            // This Apple Music fork also reads the last configure() result directly.
+            // Apple Music は最後の configure() の戻り値も直接参照する。
             return inputFormat;
         }
+        if (runtime != null) runtime.prepareSettings();
         pending = new MatrixDownmixer(rate, encoding);
         return shape.formatConstructor.newInstance(rate, 2, encoding);
     }
@@ -92,14 +106,13 @@ final class ExoProcessor implements InvocationHandler {
         if (running == null) throw new IllegalStateException("PCM processor is inactive");
         long now = 0;
         if (runtime != null) {
-            now = android.os.SystemClock.elapsedRealtime();
-            runtime.poll(now);
             DspRuntime.Settings current = runtime.settings();
-            if (current != applied) {
-                running.correction(current.profile(), current.swap(), current.muteMask());
-                applied = current;
+            if (current != applied) apply(current);
+            MeterProvider.Writer writer = runtime.meter();
+            if (writer != null) {
+                now = android.os.SystemClock.elapsedRealtime();
+                if (!writer.visible(now)) writer = null;
             }
-            MeterProvider.Writer writer = runtime.meter(now);
             if (writer != meterWriter) {
                 meter.clear();
                 meterWriter = writer;
@@ -126,16 +139,21 @@ final class ExoProcessor implements InvocationHandler {
         output = storage;
     }
 
+    private void apply(DspRuntime.Settings current) {
+        running.correction(current.profile(), current.swap(), current.muteMask());
+        applied = current;
+    }
+
     private void flush() {
-        output = shape.empty;
+        output = tail = shape.empty;
         ended = false;
         running = pending;
         applied = DspRuntime.Settings.FLAT;
         meterWriter = null;
         meter.clear();
-        if (running != null) running.flush();
         if (running != null) {
-            running.correction(EqProfile.FLAT, false, 0);
+            running.flush();
+            apply(runtime == null ? DspRuntime.Settings.FLAT : runtime.settings());
             running.meter(null);
         }
     }

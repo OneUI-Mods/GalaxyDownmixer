@@ -9,6 +9,7 @@
     <string name="save_failed">Could not save the setting</string>
     <string name="reload">Reload in Apple Music</string>
     <string name="reload_loading">Reloading…</string>
+    <string name="reload_busy">A reload is already in progress. Try again in a moment.</string>
     <string name="reload_no_target">Open Apple Music to load the module.</string>
     <string name="reload_success">Module reloaded in Apple Music.</string>
     <string name="reload_unsupported">This Vector version can’t hot reload here.</string>

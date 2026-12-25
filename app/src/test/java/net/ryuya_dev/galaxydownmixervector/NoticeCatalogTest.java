@@ -44,4 +44,27 @@ public class NoticeCatalogTest {
         assertEquals(text, entries.stream().filter(e -> e.id().equals("androidx"))
                 .findFirst().orElseThrow().notice());
     }
+
+    @Test public void bundledNoticesMatchDeclaredVersions() throws Exception {
+        Path app = Files.isDirectory(Path.of("src/main/assets")) ? Path.of(".") : Path.of("app");
+        String build = Files.readString(app.resolve("build.gradle.kts"));
+        String notices = Files.readString(app.resolve("src/main/assets").resolve(NoticeCatalog.NOTICES));
+        String rootNotice = Files.readString(app.resolve("../NOTICE"));
+        var entries = NoticeCatalog.parse(notices, "App", "1", "Notices");
+        var kit = entries.stream().filter(entry -> entry.id().equals("dev.ryuya.xposedkit:xposed-runtime-kit"))
+                .findFirst().orElseThrow();
+        assertTrue(build.contains(kit.id() + ":" + kit.version()));
+        assertEquals("MIT", kit.license());
+        assertTrue(kit.notice().startsWith("xposed-runtime-kit " + kit.version()));
+        assertTrue(rootNotice.contains("xposed-runtime-kit " + kit.version()));
+        var dex = entries.stream().filter(entry -> entry.id().contains("dexkit")).toList();
+        assertEquals(3, dex.size());
+        for (var entry : dex) {
+            assertTrue(build.contains("org.luckypray:dexkit:" + entry.version()));
+            assertTrue(entry.notice().startsWith("DexKit " + entry.version()));
+            assertTrue(entry.notice().contains("/DexKit/tree/" + entry.version()));
+            assertTrue(rootNotice.contains("org.luckypray:dexkit:" + entry.version()));
+            assertTrue(rootNotice.contains("/DexKit/tree/" + entry.version()));
+        }
+    }
 }

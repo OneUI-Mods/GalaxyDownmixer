@@ -13,7 +13,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assume.assumeTrue;
 
-/** Runs actual host configure() from a locally supplied APK, without creating an AudioTrack. */
+/** 手元の APK を使い、AudioTrack を作らずにホストの configure() を実行する。 */
 @RunWith(AndroidJUnit4.class)
 public final class AppleSinkProbe {
     private static final String AUDIO = "com.google.android.exoplayer2.audio.";

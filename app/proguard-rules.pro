@@ -17,29 +17,25 @@
 }
 
 # AndroidManifest 登録コンポーネントおよびレイアウト XML から参照されるカスタム View
--keep class net.ryuya_dev.galaxydownmixervector.MeterProvider { *; }
--keep class net.ryuya_dev.galaxydownmixervector.SettingsActivity { *; }
--keep class net.ryuya_dev.galaxydownmixervector.NoticesActivity { *; }
+-keep class net.ryuya_dev.galaxydownmixervector.MeterProvider { public <init>(); }
+-keep class net.ryuya_dev.galaxydownmixervector.SettingsActivity { public <init>(); }
+-keep class net.ryuya_dev.galaxydownmixervector.NoticesActivity { public <init>(); }
 -keep class net.ryuya_dev.galaxydownmixervector.MeterView {
     public <init>(android.content.Context);
     public <init>(android.content.Context, android.util.AttributeSet);
     public <init>(android.content.Context, android.util.AttributeSet, int);
 }
--keep class io.github.libxposed.service.XposedProvider { *; }
+-keep class io.github.libxposed.service.XposedProvider { public <init>(); }
 
 # libxposed service の Binder / AIDL / Parcelable 境界を保持
 -keep class io.github.libxposed.service.XposedServiceHelper {
     static void onBinderReceived(android.os.IBinder);
 }
 -keep interface io.github.libxposed.service.I* { *; }
--keep class io.github.libxposed.service.I*$* { *; }
+-keep class io.github.libxposed.service.I*$Stub { *; }
+-keep class io.github.libxposed.service.I*$Stub$Proxy { *; }
 -keep class io.github.libxposed.service.* implements android.os.Parcelable {
     public static final ** CREATOR;
-}
-
-# DexKit JNI (libdexkit.so) から直接参照される native メソッドを保持
--keep class org.luckypray.dexkit.** {
-    native <methods>;
 }
 
 # compileOnly 依存に対する警告抑止

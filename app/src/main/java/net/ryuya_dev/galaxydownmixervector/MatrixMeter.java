@@ -2,7 +2,7 @@ package net.ryuya_dev.galaxydownmixervector;
 
 import java.util.Arrays;
 
-/** Aggregates levels only. Input samples are never retained or sent outside the player. */
+/** レベルのみを集計し、入力サンプルの保存や再生プロセス外への送信は行わない。 */
 final class MatrixMeter {
     static final int CHANNELS = 14;
     private final double[] sum = new double[CHANNELS];

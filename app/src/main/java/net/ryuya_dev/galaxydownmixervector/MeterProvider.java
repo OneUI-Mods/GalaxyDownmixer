@@ -17,7 +17,7 @@ import android.system.ErrnoException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-/** The playing app can write level aggregates while the dashboard holds a scoped URI grant. */
+/** 設定画面が URI 権限を付与した間だけ、再生アプリがレベルの集計値を書き込む。 */
 public final class MeterProvider extends ContentProvider {
     static final Uri URI = Uri.parse("content://net.ryuya_dev.galaxydownmixervector.meters/active");
     static final String METHOD_REPORT_GUARD = "report_guard";
@@ -94,11 +94,6 @@ public final class MeterProvider extends ContentProvider {
         }
     }
 
-    /** アプリ UI 側：Apple Music の保護抑止が発動中か読み取る。 */
-    static boolean isGuardBlocked(Context context) {
-        return guardPreferences(context).getBoolean(KEY_GUARD_BLOCKED, false);
-    }
-
     /** アプリ UI 側：手動リセット時にローカルの保護抑止表示フラグを同期クリアする。 */
     static void clearGuardBlocked(Context context) {
         guardPreferences(context).edit()
@@ -108,7 +103,7 @@ public final class MeterProvider extends ContentProvider {
                 .commit();
     }
 
-    private static SharedPreferences guardPreferences(Context context) {
+    static SharedPreferences guardPreferences(Context context) {
         Context deContext = context.isDeviceProtectedStorage()
                 ? context
                 : context.createDeviceProtectedStorageContext();
@@ -170,18 +165,22 @@ public final class MeterProvider extends ContentProvider {
 
         @SuppressWarnings("deprecation")
         static Writer connect(Context context) throws ErrnoException {
-            Bundle response = context.getContentResolver().call(URI, "attach", null, null);
-            if (response == null) return null;
-            SharedMemory memory = response.getParcelable("frames");
-            if (memory == null) return null;
-            try { return new Writer(memory.mapReadWrite().order(ByteOrder.nativeOrder())); }
-            finally { memory.close(); }
+            try (ContentProviderClient client = context.getContentResolver().acquireUnstableContentProviderClient(URI)) {
+                if (client == null) return null;
+                Bundle response = client.call("attach", null, null);
+                if (response == null) return null;
+                try (SharedMemory memory = response.getParcelable("frames")) {
+                    return memory == null ? null : new Writer(memory.mapReadWrite().order(ByteOrder.nativeOrder()));
+                }
+            } catch (RemoteException ignored) {
+                return null;
+            }
         }
 
         synchronized boolean visible(long now) {
             if (closed) return false;
             long heartbeat = buffer.getLong(HEARTBEAT);
-            return heartbeat > 0 && heartbeat <= now && now - heartbeat <= 750;
+            return heartbeat > 0 && heartbeat <= now && now - heartbeat <= 1_500;
         }
 
         @Override public synchronized void publish(float[] peak, float[] rms) {

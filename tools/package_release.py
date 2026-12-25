@@ -1,4 +1,4 @@
-"""Package and verify the release using the repository's private signing key."""
+"""リポジトリのリリース鍵で署名し、配布物を検証する。"""
 
 import hashlib
 import json
@@ -22,6 +22,13 @@ def output(*args):
 
 def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_no_jar_signatures(entries):
+    signature = re.compile(r"META-INF/(?:MANIFEST[.]MF|[^/]+[.](?:SF|RSA|DSA|EC)|SIG-[^/]+)", re.IGNORECASE)
+    found = [name for name in entries if signature.fullmatch(name)]
+    if found:
+        raise SystemExit(f"Unexpected JAR signature files: {found}")
 
 
 def main():
@@ -56,7 +63,7 @@ def main():
     apk, aligned = folder / f"{prefix}.apk", folder / "aligned.apk"
     run(zipalign, "-P", "16", "-f", "4", unsigned, aligned)
     try:
-        run(apksigner, "sign", "--ks", key, "--ks-key-alias", "galaxy-downmixer-release",
+        run(apksigner, "sign", "--v1-signing-enabled", "false", "--ks", key, "--ks-key-alias", "galaxy-downmixer-release",
             "--ks-pass", f"file:{password}", "--out", apk, aligned)
     finally:
         aligned.unlink(missing_ok=True)
@@ -72,8 +79,10 @@ def main():
     (folder / f"{apk.name}.idsig").unlink(missing_ok=True)
 
     with zipfile.ZipFile(apk) as archive:
+        verify_no_jar_signatures(archive.namelist())
         required = {"assets/THIRD_PARTY_NOTICES.txt", "assets/licenses/Apache-2.0.txt",
                     "assets/licenses/DexKit-Core-LGPL-3.0.txt", "assets/licenses/GPL-3.0.txt",
+                    "assets/licenses/xposed-runtime-kit-MIT.txt",
                     "META-INF/xposed/scope.list", "META-INF/xposed/java_init.list",
                     "lib/arm64-v8a/libdexkit.so"}
         if not required.issubset(archive.namelist()):

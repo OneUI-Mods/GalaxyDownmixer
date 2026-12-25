@@ -5,7 +5,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.os.Build;
 import android.os.Process;
-import android.util.Log;
+import dev.ryuya.xposedkit.DexKitDeoptScanner;
+import dev.ryuya.xposedkit.InlineDeoptimizer;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -19,6 +20,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.luckypray.dexkit.DexKitBridge;
@@ -32,13 +34,15 @@ import org.luckypray.dexkit.result.MethodData;
  * libdexkit.so は 3 段フォールバックで安全にロードし、スレッド数を 2 に制限する。
  */
 final class AppleDexResolver {
-    private static final String TAG = "GalaxyDownmixerVector";
-    static final int SCHEMA_VERSION = 1;
+    static final int SCHEMA_VERSION = 2;
     static final String CACHE_SUBDIR = "galaxydownmixer_cache";
     static final String CACHE_FILE_NAME = "dex_cache.properties";
     static final String STATE_READY = "ready";
     static final String STATE_MISSING = "missing";
     private static final int DEXKIT_THREADS = 2;
+    private static final int MAX_CALLERS = 512;
+    private static final Pattern DEX_NAME = Pattern.compile("classes[0-9]*[.]dex");
+    private static final String PROP_CALLERS = "callers";
 
     private static final String PROP_CACHE_KEY = "cache_key";
     private static final String PROP_STATE = "state";
@@ -66,7 +70,11 @@ final class AppleDexResolver {
     ) { }
 
     /** 永続キャッシュに保存される解決結果。 */
-    record CacheEntry(String state, String className, String methodName) {
+    record CacheEntry(String state, String className, String methodName, List<String> callers) {
+        CacheEntry(String state, String className, String methodName) {
+            this(state, className, methodName, List.of());
+        }
+
         boolean isReady() {
             return STATE_READY.equals(state)
                     && className != null && !className.isEmpty()
@@ -82,23 +90,19 @@ final class AppleDexResolver {
     enum OutcomeType { READY, MISSING, TRANSIENT_ERROR }
 
     /** DexKit 全 APK スキャンの結果。 */
-    record ScanOutcome(
-            OutcomeType type,
-            SinkBinding binding,
-            String className,
-            String methodName,
-            Throwable error
-    ) {
-        static ScanOutcome ready(SinkBinding binding, String className, String methodName) {
-            return new ScanOutcome(OutcomeType.READY, binding, className, methodName, null);
+    record ScanOutcome(OutcomeType type, SinkBinding binding, CacheEntry cacheEntry, Throwable error) {
+        static ScanOutcome ready(SinkBinding binding, List<String> callers) {
+            Method method = binding.configure;
+            return new ScanOutcome(OutcomeType.READY, binding,
+                    new CacheEntry(STATE_READY, method.getDeclaringClass().getName(), method.getName(), callers), null);
         }
 
         static ScanOutcome missing(Throwable error) {
-            return new ScanOutcome(OutcomeType.MISSING, null, "", "", error);
+            return new ScanOutcome(OutcomeType.MISSING, null, new CacheEntry(STATE_MISSING, "", ""), error);
         }
 
         static ScanOutcome transientError(Throwable error) {
-            return new ScanOutcome(OutcomeType.TRANSIENT_ERROR, null, "", "", error);
+            return new ScanOutcome(OutcomeType.TRANSIENT_ERROR, null, null, error);
         }
     }
 
@@ -195,24 +199,17 @@ final class AppleDexResolver {
     static HostGeneration captureHostGeneration(Context context) {
         ApplicationInfo appInfo = context.getApplicationInfo();
         LinkedHashSet<String> allPaths = new LinkedHashSet<>();
-        if (appInfo.sourceDir != null && !appInfo.sourceDir.isEmpty()) {
-            allPaths.add(appInfo.sourceDir);
-        }
+        allPaths.add(appInfo.sourceDir == null ? "" : appInfo.sourceDir);
         if (appInfo.splitSourceDirs != null) {
             String[] splits = Arrays.copyOf(appInfo.splitSourceDirs, appInfo.splitSourceDirs.length);
-            Arrays.sort(splits);
-            for (String split : splits) {
-                if (split != null && !split.isEmpty()) {
-                    allPaths.add(split);
-                }
-            }
+            Arrays.sort(splits, java.util.Comparator.nullsFirst(String::compareTo));
+            for (String split : splits) allPaths.add(split == null ? "" : split);
         }
         List<ApkEntry> entries = new ArrayList<>(allPaths.size());
         for (String path : allPaths) {
             File file = new File(path);
-            if (file.isFile()) {
-                entries.add(new ApkEntry(file.getPath(), file.length(), file.lastModified()));
-            }
+            // 一時的に読めない分割 APK も残し、後続の完全性検査から漏らさない。
+            entries.add(new ApkEntry(path, file.length(), file.lastModified()));
         }
         long hostVersionCode = -1L;
         long hostLastUpdateTime = 0L;
@@ -250,7 +247,10 @@ final class AppleDexResolver {
         if (!STATE_READY.equals(state) && !STATE_MISSING.equals(state)) return null;
         String className = props.getProperty(PROP_CLASS_NAME, "");
         String methodName = props.getProperty(PROP_METHOD_NAME, "");
-        return new CacheEntry(state, className, methodName);
+        String raw = props.getProperty(PROP_CALLERS, "");
+        List<String> callers = raw.isEmpty() ? List.of() : List.of(raw.split("\n"));
+        if (callers.size() > MAX_CALLERS) return null;
+        return new CacheEntry(state, className, methodName, callers);
     }
 
     /** キャッシュを一時ファイル + fd.sync() + 原子リネームで同期保存する。 */
@@ -261,6 +261,7 @@ final class AppleDexResolver {
         Properties props = new Properties();
         props.setProperty(PROP_CACHE_KEY, cacheKey);
         props.setProperty(PROP_STATE, entry.state());
+        props.setProperty(PROP_CALLERS, String.join("\n", entry.callers()));
         props.setProperty(PROP_CLASS_NAME, entry.className() != null ? entry.className() : "");
         props.setProperty(PROP_METHOD_NAME, entry.methodName() != null ? entry.methodName() : "");
 
@@ -295,59 +296,136 @@ final class AppleDexResolver {
         return SinkBinding.fromCandidate(method);
     }
 
-    /**
-     * 全 APK を DexKit（スレッド数 2）で走査して DefaultAudioSink.configure を解決する。
-     * 一時例外（LinkageError / OutOfMemoryError / I/O 例外等）と構造的不一致（missing）を明確に区別する。
-     */
+    enum DexStatus { PRESENT, ABSENT, READ_ERROR }
+
+    record DexFile(String path, int count) {
+        DexStatus status() {
+            if (count < 0) return DexStatus.READ_ERROR;
+            return count == 0 ? DexStatus.ABSENT : DexStatus.PRESENT;
+        }
+    }
+
+    static DexFile hasDex(String path) {
+        if (path == null || path.isEmpty()) return new DexFile(path, -1);
+        try (ZipFile apk = new ZipFile(path)) {
+            int count = 0;
+            var entries = apk.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                if (DEX_NAME.matcher(entry.getName()).matches()) {
+                    if (entry.getSize() <= 0) return new DexFile(path, -1);
+                    count++;
+                }
+            }
+            return new DexFile(path, count);
+        } catch (IOException | RuntimeException ignored) {
+            return new DexFile(path, -1);
+        }
+    }
+
+    @FunctionalInterface
+    interface Scanner {
+        ScanOutcome scan(List<DexFile> files) throws ReflectiveOperationException, IOException;
+    }
+
     static ScanOutcome scanAllApks(ClassLoader host, String[] apkPaths) {
+        return scanAllApks(host, apkPaths, null);
+    }
+
+    static ScanOutcome scanAllApks(ClassLoader host, String[] apkPaths, Method attach) {
+        return scanChecked(apkPaths, files -> scanDexFiles(host, files, attach));
+    }
+
+    /** 全 APK の読み取りと候補の照合が完了した場合だけ構造的不一致を記録する。 */
+    static ScanOutcome scanChecked(String[] apkPaths, Scanner scanner) {
         try {
-            loadNative();
-        } catch (LinkageError | OutOfMemoryError | RuntimeException error) {
-            Log.w(TAG, "Could not load libdexkit.so", error);
+            var files = new ArrayList<DexFile>();
+            for (String path : new LinkedHashSet<>(Arrays.asList(apkPaths))) {
+                DexFile file = hasDex(path);
+                switch (file.status()) {
+                    case PRESENT -> files.add(file);
+                    case ABSENT -> { }
+                    case READ_ERROR -> throw new IOException("Unreadable APK: " + path);
+                }
+            }
+            if (files.isEmpty()) throw new IOException("No readable DEX APK found");
+            ScanOutcome outcome = scanner.scan(files);
+            if (Thread.currentThread().isInterrupted()) throw new IOException("Interrupted scan");
+            return outcome;
+        } catch (ReflectiveOperationException | IOException | LinkageError | OutOfMemoryError | RuntimeException error) {
             return ScanOutcome.transientError(error);
         }
+    }
 
+    /** ベースと各分割 APK を一度ずつ開き、候補決定後も同じブリッジで呼び出し元を探索する。 */
+    private static ScanOutcome scanDexFiles(ClassLoader host, List<DexFile> files, Method attach)
+            throws ReflectiveOperationException, IOException {
+        loadNative();
         var candidates = new LinkedHashSet<Method>();
-        int scannedDexApks = 0;
-        for (String path : apkPaths) {
-            if (!hasDex(path)) continue;
-            scannedDexApks++;
-            try (var dex = DexKitBridge.create(path)) {
-                dex.setThreadNum(DEXKIT_THREADS);
+        try (var session = new DexSession()) {
+            for (DexFile file : files) {
+                DexKitBridge dex = session.open(file);
                 var query = FindMethod.create().matcher(MethodMatcher.create().returnType(void.class)
                         .paramTypes(SinkBinding.CONFIGURE_PARAMETERS));
                 for (MethodData candidate : dex.findMethod(query)) {
+                    if (!candidate.isMethod()) continue;
+                    Method method = candidate.getMethodInstance(host);
                     try {
-                        Method method = candidate.getMethodInstance(host);
                         if (!Modifier.isStatic(method.getModifiers())
                                 && SinkBinding.hasProcessorFields(method.getDeclaringClass())) {
                             candidates.add(method);
                         }
-                    } catch (ReflectiveOperationException | LinkageError ignored) {
-                        // 一部 split APK に依存するクラスはスキップして残りの候補を調べる
+                    } catch (NoSuchFieldException ignored) {
+                        // 同じ引数を持つ別クラスは候補から除く。クラスの解決失敗は上位に伝える。
                     }
                 }
-            } catch (LinkageError | OutOfMemoryError | RuntimeException error) {
-                // ネイティブ失敗やメモリ不足などの一時例外は負キャッシュとして永続化しない
-                Log.w(TAG, "Transient DexKit scan error on " + path, error);
-                return ScanOutcome.transientError(error);
             }
+            if (candidates.size() != 1) {
+                return ScanOutcome.missing(new NoSuchMethodException("Ambiguous Apple Music audio sink: " + candidates.size()));
+            }
+            SinkBinding binding;
+            try {
+                binding = SinkBinding.fromCandidate(candidates.iterator().next());
+            } catch (NoSuchFieldException | NoSuchMethodException mismatch) {
+                return ScanOutcome.missing(mismatch);
+            }
+            var track = TrackRouting.trackMethods(binding, host);
+            var targets = new ArrayList<>(List.of(binding.configure, track.create(), track.reuses()));
+            if (attach != null) targets.add(attach);
+            var descriptors = InlineDeoptimizer.expandTargetDescriptors(targets);
+            var callers = new LinkedHashSet<String>();
+            for (DexKitBridge dex : session.bridges) {
+                for (String caller : DexKitDeoptScanner.scanCallers(dex, descriptors, MAX_CALLERS)) {
+                    callers.add(caller);
+                    if (callers.size() == MAX_CALLERS) break;
+                }
+                if (callers.size() == MAX_CALLERS) break;
+            }
+            return ScanOutcome.ready(binding, List.copyOf(callers));
+        }
+    }
+
+    private static final class DexSession implements AutoCloseable {
+        private final List<DexKitBridge> bridges = new ArrayList<>();
+
+        DexKitBridge open(DexFile file) throws IOException {
+            DexKitBridge dex = DexKitBridge.create(file.path());
+            bridges.add(dex);
+            dex.setThreadNum(DEXKIT_THREADS);
+            if (dex.getDexNum() != file.count()) throw new IOException("Incomplete DEX scan: " + file.path());
+            return dex;
         }
 
-        if (scannedDexApks == 0) {
-            return ScanOutcome.transientError(new IOException("No readable DEX APK found"));
-        }
-        if (candidates.size() != 1) {
-            return ScanOutcome.missing(new NoSuchMethodException("Ambiguous Apple Music audio sink: " + candidates.size()));
-        }
-        Method target = candidates.iterator().next();
-        try {
-            SinkBinding binding = SinkBinding.fromCandidate(target);
-            return ScanOutcome.ready(binding, target.getDeclaringClass().getName(), target.getName());
-        } catch (ReflectiveOperationException error) {
-            return ScanOutcome.missing(error);
-        } catch (LinkageError | OutOfMemoryError | RuntimeException error) {
-            return ScanOutcome.transientError(error);
+        @Override public void close() throws IOException {
+            IOException failure = null;
+            for (DexKitBridge bridge : bridges) {
+                try {
+                    bridge.close();
+                } catch (RuntimeException | LinkageError error) {
+                    if (failure == null) failure = new IOException("DexKit close failed", error);
+                }
+            }
+            if (failure != null) throw failure;
         }
     }
 
@@ -367,14 +445,5 @@ final class AppleDexResolver {
             throw err;
         }
         throw new NoSuchMethodException("Apple Music audio sink unavailable");
-    }
-
-    private static boolean hasDex(String path) {
-        if (path == null || path.isEmpty()) return false;
-        try (var apk = new ZipFile(path)) {
-            return apk.getEntry("classes.dex") != null;
-        } catch (IOException ignored) {
-            return false;
-        }
     }
 }

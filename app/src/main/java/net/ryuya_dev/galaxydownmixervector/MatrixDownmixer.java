@@ -4,7 +4,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 
-/** Android 7.1.4 positional PCM in, two interleaved stereo samples per frame out. */
+/** Android の 7.1.4ch PCM を左右交互のステレオ PCM に変換する。 */
 final class MatrixDownmixer {
     static final int CHANNELS = 12;
     static final int PCM_16 = 2;
@@ -22,7 +22,10 @@ final class MatrixDownmixer {
     private final double[] delayRight;
     private final ByteBuffer remainder;
     private int delayIndex;
+    private boolean hasDelayedFrames;
     private int muteMask;
+    private EqProfile currentProfile = EqProfile.FLAT;
+    private boolean currentSwap;
     private StereoCorrection correction;
     private MatrixMeter meter;
 
@@ -44,6 +47,10 @@ final class MatrixDownmixer {
 
     void correction(EqProfile profile, boolean swap, int mask) {
         muteMask = mask;
+        // 入力ミュートだけの変更では、全バイクアッドの遅延状態を維持する。
+        if (currentSwap == swap && currentProfile.equals(profile)) return;
+        currentProfile = profile;
+        currentSwap = swap;
         correction = !swap && profile.equals(EqProfile.FLAT) ? null : new StereoCorrection(profile, sampleRate, swap);
     }
 
@@ -74,7 +81,7 @@ final class MatrixDownmixer {
     }
 
     private void mixFrame(ByteBuffer in, ByteBuffer out) {
-        // Android position mask 0x2d63f, ordered by ascending channel bit.
+        // Android の位置マスク 0x2d63f を下位ビットから順に読む。
         double left = channel(in, 0);
         double right = channel(in, 1);
         double center = channel(in, 2) * CENTER;
@@ -88,6 +95,25 @@ final class MatrixDownmixer {
         left += channel(in, 10);
         right += channel(in, 11);
 
+        emit(out, left, right, bass);
+        hasDelayedFrames = true;
+    }
+
+    int tailBytes() {
+        return hasDelayedFrames ? delayLeft.length * (frameBytes / 6) : 0;
+    }
+
+    /** 完全な入力フレームがある場合だけ、無音を遅延長だけ流して末尾を取り出す。 */
+    void drain(ByteBuffer out) {
+        remainder.clear();
+        if (!hasDelayedFrames) return;
+        for (int i = 0; i < delayLeft.length; i++) {
+            emit(out, 0, 0, lfe2.process(lfe1.process(0)) * LFE_GAIN);
+        }
+        hasDelayedFrames = false;
+    }
+
+    private void emit(ByteBuffer out, double left, double right, double bass) {
         double outLeft = (delayLeft[delayIndex] + bass) * HEADROOM;
         double outRight = (delayRight[delayIndex] + bass) * HEADROOM;
         if (correction != null) {
@@ -131,6 +157,7 @@ final class MatrixDownmixer {
         Arrays.fill(delayLeft, 0);
         Arrays.fill(delayRight, 0);
         delayIndex = 0;
+        hasDelayedFrames = false;
         lfe1.flush();
         lfe2.flush();
         remainder.clear();

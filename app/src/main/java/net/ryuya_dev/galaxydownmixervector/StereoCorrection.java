@@ -1,6 +1,6 @@
 package net.ryuya_dev.galaxydownmixervector;
 
-/** Common RBJ peaking EQ, channel swap, then correction for each physical ear. */
+/** 共通の RBJ ピーキング EQ、左右入替、物理的な左右の耳ごとの補正の順に処理する。 */
 final class StereoCorrection {
     private final Bank commonLeft, commonRight, physicalLeft, physicalRight;
     private final boolean swap;

@@ -24,6 +24,8 @@ final class AppTheme {
 
     static void bind(Activity activity) {
         MaterialSwitch toggle = activity.findViewById(R.id.material_you_switch);
+        // 再作成時に古いビューの状態で保存済みのテーマを上書きしない。
+        toggle.setSaveEnabled(false);
         toggle.setEnabled(isMaterialYouSupported());
         toggle.setChecked(isMaterialYouEnabled(activity));
         if (!toggle.isEnabled()) {
@@ -31,6 +33,7 @@ final class AppTheme {
             description.setText(R.string.material_you_unavailable);
         }
         toggle.setOnCheckedChangeListener((button, enabled) -> {
+            if (enabled == isMaterialYouEnabled(activity)) return;
             setMaterialYouEnabled(activity, enabled);
             activity.recreate();
         });

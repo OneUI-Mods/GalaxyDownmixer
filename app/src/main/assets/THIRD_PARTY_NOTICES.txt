@@ -4,7 +4,10 @@ Reference project: Galaxy-Downmixer by nanbeimerco.
 https://github.com/nanbeimerco/Galaxy-Downmixer
 The reference project's source, binaries, and artwork are not shipped with this application.
 
-DexKit 2.3.0, Copyright LuckyPray and contributors. Android wrapper: Apache License 2.0. Native Core: GNU Lesser General Public License v3. The native library is dynamically loaded and unmodified. Source and build instructions: https://github.com/LuckyPray/DexKit/tree/2.3.0
+DexKit 2.3.1, Copyright LuckyPray and contributors. Android wrapper: Apache License 2.0. Native Core: GNU Lesser General Public License v3. The native library is dynamically loaded and unmodified. Source and build instructions: https://github.com/LuckyPray/DexKit/tree/2.3.1
+
+xposed-runtime-kit 0.2.2, Copyright (c) 2026 ryuya0124. MIT License.
+https://github.com/Android-Mods-Tools/xposed-runtime-kit
 
 libxposed API and Service 102.0.0, libxposed contributors, Apache License 2.0.
 https://github.com/libxposed/api

@@ -20,8 +20,6 @@ import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import io.github.libxposed.service.XposedService;
-import io.github.libxposed.service.XposedServiceHelper;
-import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -30,6 +28,11 @@ public final class SettingsActivity extends AppCompatActivity {
     static final String ENABLED = "enabled";
     static final String GUARD_RESET_EPOCH = "guard_reset_epoch";
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final VectorConnection.Observer connection = this::bind;
+    private final SharedPreferences.OnSharedPreferenceChangeListener guardChanges = (prefs, key) -> {
+        if (key == null || MeterProvider.KEY_GUARD_BLOCKED.equals(key)) updateGuardStatus();
+    };
+    private SharedPreferences guardPreferences;
     private XposedService activeService;
     private SharedPreferences preferences;
     private MaterialSwitch toggle;
@@ -47,6 +50,10 @@ public final class SettingsActivity extends AppCompatActivity {
     private final Runnable meterUpdate = this::updateMeter;
     private boolean visible;
     private long renewAt;
+    private Bundle presetState;
+    private MaterialSwitch presetSwap;
+    private androidx.appcompat.app.AlertDialog presetDialog;
+    private boolean readingPreset;
     private int lastMeterStatus;
     private com.google.android.material.textfield.TextInputLayout presetEditor;
     private final androidx.activity.result.ActivityResultLauncher<String[]> getPreset =
@@ -67,7 +74,9 @@ public final class SettingsActivity extends AppCompatActivity {
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
+        if (state != null) presetState = state.getBundle("preset");
         toggle = findViewById(R.id.enable);
+        toggle.setSaveEnabled(false);
         status = findViewById(R.id.service_status);
         reload = findViewById(R.id.reload);
         reloadStatus = findViewById(R.id.reload_status);
@@ -82,79 +91,61 @@ public final class SettingsActivity extends AppCompatActivity {
         reload.setOnClickListener(view -> reload());
         guardReset.setOnClickListener(view -> resetCrashGuard());
         findViewById(R.id.about).setOnClickListener(view -> showAbout());
-        render(false, R.string.connect);
-        XposedServiceHelper.registerListener(new ConnectionListener(this));
+        guardPreferences = MeterProvider.guardPreferences(this);
+        VectorConnection.INSTANCE.observe(connection);
     }
 
     @Override protected void onStart() {
         super.onStart();
         visible = true;
+        guardPreferences.registerOnSharedPreferenceChangeListener(guardChanges);
         reader = MeterProvider.start(getApplicationContext());
         renewAt = 0;
         updateGuardStatus();
         updateMeter();
+        restoreEditor();
     }
 
     @Override protected void onStop() {
         visible = false;
+        guardPreferences.unregisterOnSharedPreferenceChangeListener(guardChanges);
         ui.removeCallbacks(meterUpdate);
         if (reader != null) { reader.close(); reader = null; }
         SharedPreferences remote = preferences;
-        if (remote != null) worker.execute(() -> {
-            try { remote.edit().remove(DspRuntime.METER).commit(); }
-            catch (RuntimeException ignored) { }
-        });
+        if (remote != null && renewAt != 0) VectorConnection.INSTANCE.notifyMeter(remote, 0);
+        renewAt = 0;
         super.onStop();
     }
 
     private void updateMeter() {
+        ui.removeCallbacks(meterUpdate);
         if (!visible) return;
         boolean active = reader != null && reader.sample(meters.peak, meters.rms);
         int message = reader == null ? R.string.meter_unavailable : active ? R.string.meter_active : R.string.meter_wait;
         if (message != lastMeterStatus) meterStatus.setText(message);
         if (active || lastMeterStatus == R.string.meter_active) meters.update(active);
         lastMeterStatus = message;
-        long now = SystemClock.elapsedRealtime();
         SharedPreferences remote = preferences;
-        if (reader != null && remote != null && now >= renewAt) {
-            renewAt = now + 4_000;
-            worker.execute(() -> {
-                try { remote.edit().putLong(DspRuntime.METER, now).commit(); }
-                catch (RuntimeException ignored) { }
-            });
+        if (reader == null || remote == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (now >= renewAt) {
+            // 表示中の生存確認は共有メモリで行い、後から起動するプレーヤー用の期限だけ延長する。
+            renewAt = now + DspRuntime.METER_LEASE * 3 / 4;
+            VectorConnection.INSTANCE.notifyMeter(remote, now);
         }
-        ui.postDelayed(meterUpdate, 100);
-    }
-
-    private static final class ConnectionListener implements XposedServiceHelper.OnServiceListener {
-        private final WeakReference<SettingsActivity> activity;
-
-        ConnectionListener(SettingsActivity owner) { activity = new WeakReference<>(owner); }
-
-        @Override public void onServiceBind(XposedService service) {
-            SettingsActivity owner = activity.get();
-            if (owner != null) owner.runOnUiThread(() -> owner.bind(service));
-        }
-
-        @Override public void onServiceDied(XposedService service) {
-            SettingsActivity owner = activity.get();
-            if (owner == null) return;
-            owner.runOnUiThread(() -> {
-                if (!owner.isDestroyed() && owner.activeService == service) {
-                    owner.activeService = null;
-                    owner.preferences = null;
-                    owner.reloadResult(R.string.connect, true);
-                    owner.render(false, R.string.connect);
-                }
-            });
-        }
+        ui.postDelayed(meterUpdate, active ? 100 : 500);
     }
 
     private void bind(XposedService service) {
         if (isDestroyed()) return;
         activeService = service;
         preferences = null;
+        renewAt = 0;
+        reloading = false;
+        reloadStatus.setText("");
         render(false, R.string.connect);
+        updateMeter();
+        if (service == null) return;
         worker.execute(() -> {
             try {
                 SharedPreferences remote = service.getRemotePreferences(GROUP);
@@ -163,6 +154,8 @@ public final class SettingsActivity extends AppCompatActivity {
                     if (isDestroyed() || activeService != service) return;
                     preferences = remote;
                     render(enabled, R.string.connected);
+                    updateMeter();
+                    restoreEditor();
                 });
             } catch (RuntimeException e) {
                 runOnUiThread(() -> {
@@ -221,30 +214,68 @@ public final class SettingsActivity extends AppCompatActivity {
         SharedPreferences remote = preferences;
         if (remote == null) return;
         var profiles = new java.util.LinkedHashMap<String, String>();
+        var types = new java.util.HashMap<String, String>();
         for (int i = 0; i < ROUTE_LABELS.length; i++) profiles.put(DspRuntime.ROUTES[i], getString(ROUTE_LABELS[i]));
         for (var entry : remote.getAll().entrySet()) {
             if (entry.getKey().startsWith("label_device_") && entry.getValue() instanceof String name) {
-                profiles.put(entry.getKey().substring(6), name);
+                String key = entry.getKey().substring(6);
+                profiles.put(key, name);
+                types.put(key, remote.getString(DspRuntime.typeKey(key), DspRuntime.ROUTES[0]));
             }
         }
         var audio = getSystemService(android.media.AudioManager.class);
         if (audio != null) for (var device : audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)) {
             String route = DspRuntime.route(device);
             if (route.equals("wired") || route.equals("bluetooth") || route.equals("usb")) {
-                profiles.putIfAbsent(DspRuntime.deviceKey(device), device.getProductName().toString());
+                String key = DspRuntime.deviceKey(device);
+                profiles.putIfAbsent(key, device.getProductName().toString());
+                types.put(key, route);
             }
         }
         var routes = new java.util.ArrayList<>(profiles.keySet());
         String[] labels = profiles.values().toArray(new String[0]);
         new MaterialAlertDialogBuilder(this).setTitle(R.string.eq)
-                .setItems(labels, (dialog, index) -> editProfile(routes.get(index), labels[index]))
+                .setItems(labels, (dialog, index) -> {
+                    String selected = routes.get(index);
+                    editProfile(selected, types.getOrDefault(selected, selected), labels[index]);
+                })
                 .setNegativeButton(android.R.string.cancel, null).show();
     }
 
-    private void editProfile(String route, String label) {
+    private void editProfile(String selected, String route, String label) {
         SharedPreferences remote = preferences;
         if (remote == null) return;
-        String profile = remote.contains(DspRuntime.eqKey(route)) ? route : DspRuntime.ROUTES[0];
+        String profile = DspRuntime.profileKey(remote, selected, route);
+        presetState = new Bundle();
+        presetState.putString("selected", selected);
+        presetState.putString("route", route);
+        presetState.putString("label", label);
+        presetState.putString("text", remote.getString(DspRuntime.eqKey(profile), ""));
+        presetState.putBoolean("swap", remote.getBoolean(DspRuntime.swapKey(profile), false));
+        restoreEditor();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
+        if (presetState != null) {
+            if (presetEditor != null && presetEditor.getEditText() != null) {
+                presetState.putString("text", presetEditor.getEditText().getText().toString());
+                presetState.putBoolean("swap", presetSwap.isChecked());
+            }
+            state.putBundle("preset", new Bundle(presetState));
+        }
+        super.onSaveInstanceState(state);
+    }
+
+    /** 接続とファイル選択結果はどちらが先に届いても同じ編集対象へ戻す。 */
+    private void restoreEditor() {
+        if (!visible || preferences == null || presetState == null) return;
+        if (presetEditor != null) {
+            readPendingPreset();
+            return;
+        }
+        String selected = presetState.getString("selected");
+        String route = presetState.getString("route");
+        String label = presetState.getString("label");
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         int inset = (int) (24 * getResources().getDisplayMetrics().density);
@@ -262,44 +293,83 @@ public final class SettingsActivity extends AppCompatActivity {
         preset.setMaxLines(7);
         preset.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE |
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        preset.setText(remote.getString(DspRuntime.eqKey(profile), ""));
+        preset.setText(presetState.getString("text", ""));
         editor.addView(preset);
         body.addView(editor);
         MaterialButton importFile = new MaterialButton(this, null,
                 com.google.android.material.R.attr.materialButtonTonalStyle);
         importFile.setText(R.string.eq_import);
-        importFile.setOnClickListener(view -> getPreset.launch(new String[]{"text/*", "application/octet-stream"}));
+        importFile.setOnClickListener(view -> {
+            if (readingPreset || presetState.getBoolean("waiting")) return;
+            presetState.putBoolean("waiting", true);
+            try {
+                getPreset.launch(new String[]{"text/*", "application/octet-stream"});
+            } catch (android.content.ActivityNotFoundException error) {
+                presetState.putBoolean("waiting", false);
+                toast(R.string.eq_file_failed);
+            }
+        });
         body.addView(importFile);
         MaterialSwitch swap = new MaterialSwitch(this);
         swap.setText(R.string.eq_swap);
         swap.setMinHeight(inset * 2);
-        swap.setChecked(remote.getBoolean(DspRuntime.swapKey(profile), false));
+        swap.setChecked(presetState.getBoolean("swap"));
         body.addView(swap);
 
         android.widget.ScrollView content = new android.widget.ScrollView(this);
         content.addView(body);
         var builder = new MaterialAlertDialogBuilder(this).setTitle(label).setView(content)
                 .setNegativeButton(android.R.string.cancel, null).setPositiveButton(R.string.save, null);
-        if (!route.equals(DspRuntime.ROUTES[0])) builder.setNeutralButton(R.string.eq_inherit, (dialog, which) ->
-                commit(remote.edit().remove(DspRuntime.eqKey(route)).remove(DspRuntime.swapKey(route))
-                        .remove(DspRuntime.labelKey(route))));
+        if (!selected.equals(DspRuntime.ROUTES[0])) builder.setNeutralButton(R.string.eq_inherit, (dialog, which) -> {
+            if (preferences != null) commit(preferences.edit()
+                    .remove(DspRuntime.eqKey(selected)).remove(DspRuntime.swapKey(selected))
+                    .remove(DspRuntime.labelKey(selected)).remove(DspRuntime.typeKey(selected)));
+        });
         var dialog = builder.create();
         presetEditor = editor;
-        dialog.setOnDismissListener(ignored -> { if (presetEditor == editor) presetEditor = null; });
+        presetSwap = swap;
+        presetDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (presetEditor != editor) return;
+            presetEditor = null;
+            presetSwap = null;
+            presetDialog = null;
+            presetState = null;
+            readingPreset = false;
+        });
         dialog.show();
         dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setOnClickListener(view -> {
             String text = preset.getText().toString();
-            if (!validPreset(editor, text)) return;
-            var edit = remote.edit().putString(DspRuntime.eqKey(route), text).putBoolean(DspRuntime.swapKey(route), swap.isChecked());
-            if (route.startsWith("device_")) edit.putString(DspRuntime.labelKey(route), label);
+            if (!validPreset(editor, text) || readingPreset) return;
+            SharedPreferences remote = preferences;
+            if (remote == null) {
+                toast(R.string.connect);
+                return;
+            }
+            var edit = remote.edit().putString(DspRuntime.eqKey(selected), text)
+                    .putBoolean(DspRuntime.swapKey(selected), swap.isChecked());
+            if (selected.startsWith("device_")) {
+                edit.putString(DspRuntime.labelKey(selected), label).putString(DspRuntime.typeKey(selected), route);
+            }
             commit(edit);
             dialog.dismiss();
         });
+        readPendingPreset();
     }
 
     private void importPreset(Uri uri) {
+        if (presetState == null || !presetState.getBoolean("waiting")) return;
+        presetState.putBoolean("waiting", false);
+        if (uri != null) presetState.putString("uri", uri.toString());
+        restoreEditor();
+    }
+
+    private void readPendingPreset() {
         var editor = presetEditor;
-        if (uri == null || editor == null) return;
+        String pendingUri = presetState.getString("uri");
+        if (pendingUri == null || readingPreset) return;
+        readingPreset = true;
+        Uri uri = Uri.parse(pendingUri);
         worker.execute(() -> {
             try (var input = getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new java.io.IOException();
@@ -313,6 +383,8 @@ public final class SettingsActivity extends AppCompatActivity {
                 String text = output.toString(java.nio.charset.StandardCharsets.UTF_8.name());
                 runOnUiThread(() -> {
                     if (editor == presetEditor && !isDestroyed()) {
+                        readingPreset = false;
+                        presetState.remove("uri");
                         var field = editor.getEditText();
                         if (field == null) return;
                         field.setText(text);
@@ -320,7 +392,12 @@ public final class SettingsActivity extends AppCompatActivity {
                     }
                 });
             } catch (java.io.IOException | RuntimeException e) {
-                runOnUiThread(() -> toast(R.string.eq_file_failed));
+                runOnUiThread(() -> {
+                    if (editor != presetEditor || isDestroyed()) return;
+                    readingPreset = false;
+                    presetState.remove("uri");
+                    toast(R.string.eq_file_failed);
+                });
             }
         });
     }
@@ -347,7 +424,7 @@ public final class SettingsActivity extends AppCompatActivity {
 
     private void updateGuardStatus() {
         if (guardStatus == null) return;
-        boolean blocked = MeterProvider.isGuardBlocked(this);
+        boolean blocked = guardPreferences.getBoolean(MeterProvider.KEY_GUARD_BLOCKED, false);
         guardStatus.setText(blocked ? R.string.guard_blocked : R.string.guard_normal);
     }
 
@@ -390,22 +467,29 @@ public final class SettingsActivity extends AppCompatActivity {
                         .filter(process -> HookEntry.TARGET.equals(process.getProcessName()))
                         .findFirst().orElse(null);
                 if (target == null) {
-                    runOnUiThread(() -> reloadResult(R.string.reload_no_target, true));
+                    finishReload(service, R.string.reload_no_target);
                     return;
                 }
                 service.hotReloadModule(target, null, (process, result) -> {
                     int message = switch (result.status()) {
                         case SUCCEEDED -> R.string.reload_success;
-                        case IN_PROGRESS -> R.string.reload_loading;
+                        case IN_PROGRESS -> R.string.reload_busy;
                         case PROCESS_DIED -> R.string.reload_no_target;
                         case UNSUPPORTED -> R.string.reload_unsupported;
                         case FAILED -> R.string.reload_retry;
                     };
-                    runOnUiThread(() -> reloadResult(message, message != R.string.reload_loading));
+                    finishReload(service, message);
                 });
             } catch (RuntimeException e) {
-                runOnUiThread(() -> reloadResult(R.string.reload_retry, true));
+                finishReload(service, R.string.reload_retry);
             }
+        });
+    }
+
+    private void finishReload(XposedService service, int message) {
+        // IN_PROGRESS もこの要求の最終応答なので、次の操作を受け付ける。
+        runOnUiThread(() -> {
+            if (activeService == service) reloadResult(message, true);
         });
     }
 
@@ -436,6 +520,8 @@ public final class SettingsActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
+        VectorConnection.INSTANCE.remove(connection);
+        if (presetDialog != null) presetDialog.dismiss();
         worker.shutdown();
         super.onDestroy();
     }

@@ -69,7 +69,7 @@ public final class CrashGuardTest {
         long t0 = 1_700_000_000_000L;
 
         assertTrue(guard.evaluateAndArm(GEN_V1, 201, t0, List.of(), 0L).allowed());
-        assertTrue(guard.markHealthy(201));
+        assertTrue(guard.markHealthySafely(201));
 
         // healthy 到達後の REASON_CRASH → 1 件目
         CrashGuard.ArmResult r2 = guard.evaluateAndArm(GEN_V1, 202, t0 + 20_000L, List.of(
@@ -152,5 +152,63 @@ public final class CrashGuardTest {
             out.write("blocked=invalid\nmodule_version=NaN\n".getBytes(StandardCharsets.UTF_8));
         }
         assertTrue(guard.evaluateAndArm(genFp2, 410, t0 + 9_000L, List.of(), 1L).allowed());
+    }
+
+    @Test public void healthyWriteAndLockFailuresStayInsideGuard() {
+        File root = tempFolder.getRoot();
+        CrashGuard guard = new CrashGuard(root);
+        guard.evaluateAndArm(GEN_V1, 101, 1000, List.of(), 0);
+        File temp = new File(root, CrashGuard.GUARD_FILE_NAME + ".tmp");
+        assertTrue(temp.mkdir());
+        assertFalse(guard.markHealthySafely(101));
+        assertTrue(guard.readState().inFlight());
+        assertTrue(temp.delete());
+        assertTrue(guard.markHealthySafely(101));
+        assertFalse(guard.markHealthySafely(101));
+        assertFalse(new CrashGuard(new File(root, CrashGuard.GUARD_FILE_NAME)).markHealthySafely(101));
+    }
+
+    @Test public void blockedStateIsNotRewritten() throws Exception {
+        var guard = new CrashGuard(tempFolder.getRoot());
+        for (int pid = 1; pid <= 4; pid++) guard.evaluateAndArm(GEN_V1, pid, 1000L * pid, List.of(), 0);
+        var before = guard.readState();
+        assertTrue(before.blocked());
+        // 再保存が走ると作業用ファイルが置き換えられる。
+        File marker = tempFolder.newFile(CrashGuard.GUARD_FILE_NAME + ".tmp");
+        var result = guard.evaluateAndArm(GEN_V1, 5, 5000, List.of(), 0);
+        assertFalse(result.allowed());
+        assertTrue(result.blocked());
+        var unknownVersion = new CrashGuard.Generation(GEN_V1.moduleVersion(), -1L, GEN_V1.buildFingerprint());
+        assertFalse(guard.evaluateAndArm(unknownVersion, 6, 6000, List.of(), 0).allowed());
+        assertTrue(marker.isFile());
+        assertEquals(before, guard.readState());
+    }
+
+    @Test public void thirdCrashStillSuppressesHooksWhenPersistenceFails() {
+        var guard = new CrashGuard(tempFolder.getRoot());
+        for (int pid = 1; pid <= 3; pid++) {
+            assertTrue(guard.evaluateAndArm(GEN_V1, pid, 1000L * pid, List.of(), 0).allowed());
+        }
+        assertTrue(new File(tempFolder.getRoot(), CrashGuard.GUARD_FILE_NAME + ".tmp").mkdir());
+        var result = guard.evaluateAndArm(GEN_V1, 4, 4000L, List.of(), 0);
+        assertFalse(result.allowed());
+        assertTrue(result.blocked());
+        assertEquals(3, result.crashCount());
+        assertEquals(2, guard.readState().crashTimestamps().size());
+    }
+
+    @Test public void reloadArmsSamePidWithoutCountingItAsACrash() {
+        var guard = new CrashGuard(tempFolder.getRoot());
+        guard.evaluateAndArm(GEN_V1, 10, 1000, List.of(), 0);
+        assertEquals(0, guard.evaluateAndArm(GEN_V1, 10, 2000, List.of(), 0).crashCount());
+        assertTrue(guard.markHealthySafely(10));
+        var next = new CrashGuard.Generation(20, GEN_V1.hostVersion(), GEN_V1.buildFingerprint());
+        var armed = guard.evaluateAndArm(next, 10, 3000, List.of(), 0);
+        assertTrue(armed.allowed());
+        assertTrue(armed.resetByGeneration());
+        assertTrue(guard.readState().inFlight());
+        assertEquals(3000, guard.readState().inFlightAtMs());
+        assertEquals(20, guard.readState().moduleVersion());
+        assertEquals(1, guard.evaluateAndArm(next, 11, 4000, List.of(), 0).crashCount());
     }
 }

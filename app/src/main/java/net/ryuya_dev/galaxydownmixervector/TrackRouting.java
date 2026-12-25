@@ -11,7 +11,7 @@ import io.github.libxposed.api.XposedModule;
 import java.lang.reflect.Method;
 import java.util.List;
 
-/** Applies Android's per-track spatialization preference only to our stereo track. */
+/** 変換後のステレオトラックだけに Android の空間オーディオ設定を適用する。 */
 final class TrackRouting {
     private final ThreadLocal<Boolean> creatingMatrixTrack = new ThreadLocal<>();
     private final SinkBinding binding;
@@ -19,13 +19,25 @@ final class TrackRouting {
 
     TrackRouting(SinkBinding binding, DspRuntime runtime) { this.binding = binding; this.runtime = runtime; }
 
-    void install(XposedModule module, ClassLoader loader, HookInstaller hooks, AutoDeoptSession deoptSession)
-            throws ReflectiveOperationException {
+    /** 解析と登録で同じメソッドを対象にする。 */
+    record TrackMethods(Method create, Method reuses) { }
+
+    static TrackMethods trackMethods(SinkBinding binding, ClassLoader loader) throws ReflectiveOperationException {
         Class<?> config = binding.configurationClass;
         Class<?> attributes = loader.loadClass(binding.configure.getDeclaringClass().getPackage().getName()
                 + ".AudioAttributes");
         Method create = config.getMethod("buildAudioTrack", boolean.class, attributes, int.class);
         Method reuses = config.getMethod("canReuseAudioTrack", config);
+        return new TrackMethods(create, reuses);
+    }
+
+    void install(XposedModule module, ClassLoader loader, HookInstaller hooks, AutoDeoptSession deoptSession)
+            throws ReflectiveOperationException {
+        Class<?> config = binding.configurationClass;
+        TrackMethods methods = trackMethods(binding, loader);
+        Method create = methods.create();
+        Method reuses = methods.reuses();
+        Class<?> attributes = create.getParameterTypes()[1];
         Method createV21 = config.getDeclaredMethod("createAudioTrackV21", boolean.class, attributes, int.class);
         Class<?> sink = binding.configure.getDeclaringClass();
         Method initialize = sink.getDeclaredMethod("initialize", long.class);

@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Equalizer APO text subset used by the app and the PCM process. */
+/** アプリと PCM 処理で共用する Equalizer APO テキストの対応範囲。 */
 record EqProfile(List<Band> common, List<Band> left, List<Band> right,
                  double commonGain, double leftGain, double rightGain) {
     static final EqProfile FLAT = new EqProfile(List.of(), List.of(), List.of(), 0, 0, 0);

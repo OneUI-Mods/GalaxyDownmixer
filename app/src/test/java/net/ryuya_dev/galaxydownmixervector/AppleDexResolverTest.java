@@ -135,4 +135,47 @@ public final class AppleDexResolverTest {
             zos.closeEntry();
         }
     }
+
+    @Test public void unreadableSplitNeverBecomesNegativeCache() throws Exception {
+        File base = tempFolder.newFile("base.apk");
+        writeApkWithLib(base, "classes.dex", ZipEntry.STORED);
+        File resources = tempFolder.newFile("resources.apk");
+        writeApkWithLib(resources, "resources.arsc", ZipEntry.STORED);
+        File damaged = tempFolder.newFile("damaged.apk");
+        assertEquals(AppleDexResolver.DexStatus.PRESENT, AppleDexResolver.hasDex(base.getPath()).status());
+        assertEquals(AppleDexResolver.DexStatus.ABSENT, AppleDexResolver.hasDex(resources.getPath()).status());
+        assertEquals(AppleDexResolver.DexStatus.READ_ERROR, AppleDexResolver.hasDex(damaged.getPath()).status());
+        var result = AppleDexResolver.scanChecked(new String[]{base.getPath(), resources.getPath(), damaged.getPath()},
+                files -> { throw new AssertionError("読込失敗を無視して探索した"); });
+        assertEquals(AppleDexResolver.OutcomeType.TRANSIENT_ERROR, result.type());
+        assertNull(result.cacheEntry());
+        var complete = AppleDexResolver.scanChecked(new String[]{base.getPath(), resources.getPath(), base.getPath()},
+                files -> {
+                    assertEquals(List.of(new AppleDexResolver.DexFile(base.getPath(), 1)), files);
+                    return AppleDexResolver.ScanOutcome.missing(new NoSuchMethodException());
+                });
+        assertTrue(complete.cacheEntry().isMissing());
+    }
+
+    @Test public void incompleteScansAndLinkageFailuresAreRetried() throws Exception {
+        File base = tempFolder.newFile("base.apk");
+        writeApkWithLib(base, "classes.dex", ZipEntry.DEFLATED);
+        for (AppleDexResolver.Scanner scanner : List.<AppleDexResolver.Scanner>of(
+                files -> { throw new NoClassDefFoundError(); },
+                files -> { throw new ClassNotFoundException(); },
+                files -> { throw new java.io.IOException(); },
+                files -> { throw new ReflectiveOperationException(new LinkageError()); })) {
+            var outcome = AppleDexResolver.scanChecked(new String[]{base.getPath()}, scanner);
+            assertEquals(AppleDexResolver.OutcomeType.TRANSIENT_ERROR, outcome.type());
+            assertNull(outcome.cacheEntry());
+        }
+    }
+
+    @Test public void methodAndCallerDescriptorsRoundTripInOneCache() throws Exception {
+        File dir = tempFolder.newFolder("cache");
+        var entry = new AppleDexResolver.CacheEntry(AppleDexResolver.STATE_READY, "AudioSink", "configure",
+                List.of("Ltest/Audio;->play()V", "Ltest/Audio;->submit([I)V"));
+        AppleDexResolver.writeCache(dir, "key", entry);
+        assertEquals(entry, AppleDexResolver.readCache(dir, "key"));
+    }
 }

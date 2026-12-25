@@ -3,11 +3,8 @@ package net.ryuya_dev.galaxydownmixervector;
 import android.app.ActivityManager;
 import android.app.ApplicationExitInfo;
 import android.content.Context;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.Process;
-import android.util.Log;
 import dev.ryuya.xposedkit.CrashGuardPolicy;
 import dev.ryuya.xposedkit.CrashGuardState;
 import java.io.File;
@@ -22,17 +19,15 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Apple Music 向けの軽量クラッシュ保護（CrashGuard）。
  * DE ストレージ専用サブディレクトリ（galaxydownmixer_guard/guard.properties）へ
  * FileChannel.lock() + fd.sync() + 原子リネームで同期保存し、
- * 起動後 15 秒の healthy() 未到達または ApplicationExitInfo により
+ * 起動後 15 秒の安定判定未到達または ApplicationExitInfo により
  * 600 秒以内に 3 回連続クラッシュを検知した場合にフック登録を自動抑止する。
  */
 final class CrashGuard {
-    private static final String TAG = "GalaxyDownmixerVector";
     static final String GUARD_SUBDIR = "galaxydownmixer_guard";
     static final String GUARD_FILE_NAME = "guard.properties";
     static final long HEALTHY_DELAY_MS = 15_000L;
@@ -84,7 +79,7 @@ final class CrashGuard {
         }
     }
 
-    /** 起動時の評価＋arm 結果。 */
+    /** 起動時の保護判定と監視開始の結果。 */
     record ArmResult(
             boolean allowed,
             boolean blocked,
@@ -102,7 +97,6 @@ final class CrashGuard {
     private final long windowMs;
     private final int maxCrashes;
 
-    private final AtomicBoolean timerCancelled = new AtomicBoolean(false);
     private volatile Handler mainHandler;
     private volatile Runnable healthyTask;
 
@@ -128,17 +122,9 @@ final class CrashGuard {
         return new CrashGuard(new File(deContext.getFilesDir(), GUARD_SUBDIR));
     }
 
-    /** 現在のモジュール・Apple Music・OS フィンガープリントを取得する。 */
-    static Generation currentGeneration(Context context) {
-        long hostVersion = -1L;
-        try {
-            hostVersion = context.getPackageManager().getPackageInfo(context.getPackageName(), 0).getLongVersionCode();
-        } catch (Exception ignored) { }
-        return new Generation(
-                BuildConfig.VERSION_CODE,
-                hostVersion,
-                Build.FINGERPRINT != null ? Build.FINGERPRINT : ""
-        );
+    /** APK キャッシュと同じ取得結果を使用し、パッケージ情報の再照会を避ける。 */
+    static Generation currentGeneration(AppleDexResolver.HostGeneration host) {
+        return new Generation(host.moduleVersion(), host.hostVersionCode(), host.buildFingerprint());
     }
 
     /** ApplicationExitInfo の履歴を収集する。 */
@@ -158,7 +144,7 @@ final class CrashGuard {
     }
 
     /**
-     * 前回終了理由および healthy() 未到達状態を評価し、許容される場合のみ現在 PID を inFlight として同期保存する。
+     * 前回終了理由および安定判定未到達状態を評価し、許容される場合のみ現在 PID を inFlight として同期保存する。
      */
     ArmResult evaluateAndArm(
             Generation generation,
@@ -201,21 +187,25 @@ final class CrashGuard {
         boolean resetByGeneration = false;
         boolean resetByEpoch = false;
 
+        // 版の取得失敗だけでは更新とみなさず、既知の版と抑止状態を保持する。
+        if (generation.hostVersion() < 0 && state.hostVersion() >= 0) {
+            generation = new Generation(generation.moduleVersion(), state.hostVersion(), generation.buildFingerprint());
+        }
         // モジュール版・Apple Music 版・Build.FINGERPRINT のいずれかが更新されたら保護状態を自動解除する
         if (state.hasGeneration() && (
                 state.moduleVersion() != generation.moduleVersion()
-                        || state.hostVersion() != generation.hostVersion()
+                        || (state.hostVersion() >= 0 && state.hostVersion() != generation.hostVersion())
                         || !state.buildFingerprint().equals(generation.buildFingerprint())
         )) {
             state = healthyState(generation, Math.max(state.resetEpoch(), remoteResetEpoch),
                     0, 0L, maxExitTimestamp(exits, nowMs));
             resetByGeneration = true;
-        } else if (!state.hasGeneration()) {
+        } else if (!state.hasGeneration() || state.hostVersion() < 0) {
             state = new GuardState(
                     generation.moduleVersion(),
                     generation.hostVersion(),
                     generation.buildFingerprint(),
-                    Math.max(state.resetEpoch(), remoteResetEpoch),
+                    state.resetEpoch(),
                     state.blocked(),
                     state.blockReason(),
                     state.inFlight(),
@@ -234,7 +224,7 @@ final class CrashGuard {
         }
 
         if (state.blocked()) {
-            writeStateUnlocked(state);
+            // 解除条件を満たさない限り既存の抑止をそのまま返す。
             return new ArmResult(false, true, state.crashTimestamps().size(), state.blockReason(),
                     resetByGeneration, resetByEpoch);
         }
@@ -323,7 +313,11 @@ final class CrashGuard {
                     maxNewExitTs,
                     List.copyOf(trimmed)
             );
-            writeStateUnlocked(blockedState);
+            try {
+                writeStateUnlocked(blockedState);
+            } catch (RuntimeException ignored) {
+                // しきい値到達の判定は保存失敗でも取り消さず、この起動ではフックを登録しない。
+            }
             return new ArmResult(false, true, blockedState.crashTimestamps().size(), finalReason,
                     resetByGeneration, resetByEpoch);
         }
@@ -347,10 +341,19 @@ final class CrashGuard {
     }
 
     /** 起動後 15 秒の安定稼働確認時に inFlight 状態と連続クラッシュ履歴を解除する。 */
-    boolean markHealthy(int currentPid) {
+    boolean markHealthySafely(int currentPid) {
+        try {
+            return markHealthy(currentPid);
+        } catch (RuntimeException ignored) {
+            // ロック競合や書き込み失敗をホストのスレッドに伝えない。
+            return false;
+        }
+    }
+
+    private boolean markHealthy(int currentPid) {
         return withFileLock(() -> {
             GuardState state = readStateUnlocked();
-            if (state.blocked() || state.inFlightPid() != currentPid) return false;
+            if (state.blocked() || !state.inFlight() || state.inFlightPid() != currentPid) return false;
             Generation generation = new Generation(state.moduleVersion(), state.hostVersion(), state.buildFingerprint());
             GuardState updated = healthyState(generation, state.resetEpoch(),
                     state.inFlightPid(), state.inFlightAtMs(), state.lastExitTimestamp());
@@ -359,9 +362,8 @@ final class CrashGuard {
         });
     }
 
-    /** ホットリロード時など、旧世代の healthy() タイマーを確実に解除する。 */
+    /** ホットリロード時など、旧世代の安定判定タイマーを確実に解除する。 */
     void cancelHealthyTimer() {
-        timerCancelled.set(true);
         Runnable task = healthyTask;
         Handler handler = mainHandler;
         healthyTask = null;
@@ -372,29 +374,12 @@ final class CrashGuard {
         }
     }
 
-    /** 起動後 15 秒後にバックグラウンドスレッドで markHealthy() を実行するタイマーを登録する。 */
-    void scheduleHealthyTimer(int currentPid) {
+    /** タイマー発火と旧世代退避の競合は、ワーカーの登録時に排他する。 */
+    void scheduleHealthyTimer(int currentPid, GenerationWorkers workers) {
         cancelHealthyTimer();
-        timerCancelled.set(false);
-        Handler handler = mainHandler;
-        if (handler == null) {
-            handler = new Handler(Looper.getMainLooper());
-            mainHandler = handler;
-        }
-        Runnable task = () -> {
-            if (timerCancelled.get()) return;
-            Thread worker = new Thread(() -> {
-                if (timerCancelled.get()) return;
-                try {
-                    if (markHealthy(currentPid)) {
-                        Log.i(TAG, "CrashGuard marked healthy (pid=" + currentPid + ")");
-                    }
-                } catch (RuntimeException error) {
-                    Log.w(TAG, "CrashGuard markHealthy failed", error);
-                }
-            }, "DownmixerGuardHealthy");
-            worker.start();
-        };
+        Handler handler = new Handler(Looper.getMainLooper());
+        mainHandler = handler;
+        Runnable task = () -> workers.start("DownmixerGuardHealthy", () -> markHealthySafely(currentPid));
         healthyTask = task;
         handler.postDelayed(task, healthyDelayMs);
     }
@@ -455,7 +440,9 @@ final class CrashGuard {
         Properties props = new Properties();
         try (FileInputStream input = new FileInputStream(guardFile)) {
             props.load(input);
-        } catch (IOException | IllegalArgumentException ignored) {
+        } catch (IOException error) {
+            throw new IllegalStateException("CrashGuard state read failed", error);
+        } catch (IllegalArgumentException ignored) {
             return GuardState.empty();
         }
         List<Long> timestamps = new ArrayList<>();

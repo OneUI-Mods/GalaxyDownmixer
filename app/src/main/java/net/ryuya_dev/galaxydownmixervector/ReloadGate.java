@@ -3,7 +3,7 @@ package net.ryuya_dev.galaxydownmixervector;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
-/** A host audio configuration can retain a proxy after the configure() callback returns. */
+/** ホストの音声構成は configure() の完了後もプロキシを保持する場合がある。 */
 final class ReloadGate {
     private final ArrayList<WeakReference<Object>> proxies = new ArrayList<>();
     private int configuring;
