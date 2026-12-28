@@ -1,6 +1,6 @@
 # Galaxy Downmixer
 
-[日本語](README.md) · [English](README.en.md)
+[日本語](README.md) | **English** | [한국어](docs/README.ko.md) | [简体中文](docs/README.zh-CN.md) | [繁體中文](docs/README.zh-TW.md) | [Русский](docs/README.ru.md) | [Português (Brasil)](docs/README.pt-BR.md) | [Bahasa Indonesia](docs/README.id.md) | [Türkçe](docs/README.tr.md) | [Español](docs/README.es.md)
 
 A OneUI Mods Vector module that downmixes 12-channel PCM output from Apple Music Dolby Atmos playback to stereo. Regular stereo playback passes through unchanged.
 
@@ -27,21 +27,29 @@ Versions up to and including v0.3.0 use a different package ID. If you’re upgr
 
 Equalization and metering apply only to audio downmixed by this module inside Apple Music, not system-wide audio. See [audio controls notes (Japanese)](docs/audio-controls.md) for usage details.
 
+## Supported languages
+
+Both the app UI and README support **10 languages**:
+
+- Japanese, English, Korean, Simplified Chinese, Traditional Chinese, Russian, Portuguese (Brazil), Indonesian, Turkish, and Spanish
+
+The app follows your system language by default and supports Android 13+ per-app language settings (`localeConfig`) in system Settings.
+
 ## Appearance
 
 The app uses Material 3 Dynamic Color throughout. On supported devices, the **Material You** switch in settings is on by default and matches the app’s colors to your wallpaper. The app uses the standard blue theme when the switch is off or the device doesn’t support dynamic color.
 
 ## Requirements
 
-- Requires an `arm64-v8a` device running Android 12 (API 31) or later and Vector with libxposed API 102 support. There are no restrictions on device models, One UI versions, or build numbers.
+- Requires an `arm64-v8a` device running Android 12 (`minSdk 31`) or later and Vector with libxposed API 102 support. Targets Android 17 (`targetSdk 37`). There are no restrictions on device models, One UI versions, or build numbers.
 - `AppleDexResolver` uses DexKit to locate Apple Music’s audio processing method dynamically and validates cached results before reusing them. The module also checks the audio configuration at runtime and downmixes only when the decoder delivers compatible 12-channel PCM. If compatibility can’t be verified, Apple Music falls back to normal playback.
 - See [compatibility notes (Japanese)](docs/compatibility.md) for verified environments and details.
 
-The v0.3.11 release APK (`minSdk 31`, `targetSdk 37`) targets only `arm64-v8a`. It includes only English and Japanese language resources and uses R8 code shrinking and resource shrinking. These optimizations reduce the APK size and the memory footprint of the DEX code that Vector loads into the Apple Music process.
+Release APKs target only `arm64-v8a`. They keep only the 10 supported locales (`en`, `ja`, `ko`, `zh-rCN`, `zh-rTW`, `ru`, `pt-rBR`, `in`, `tr`, `es`) via `localeFilters` and use R8 code shrinking and resource shrinking to reduce the APK size and the memory footprint of the DEX code that Vector loads into the Apple Music process.
 
 ## Crash protection
 
-`CrashGuard` automatically pauses hooks if Apple Music crashes repeatedly. Check the status on the **Crash protection** card in settings. To resume hooks, tap **Reset crash protection**, then restart Apple Music.
+`CrashGuard` ignores benign process exits and automatically pauses hooks if Apple Music crashes repeatedly. Check the status on the **Crash protection** card in settings. To resume hooks, tap **Reset crash protection**, then restart Apple Music.
 
 ## Hot reload
 
