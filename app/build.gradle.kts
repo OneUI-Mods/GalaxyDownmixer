@@ -8,8 +8,8 @@ android {
         applicationId = "net.ryuya_dev.galaxydownmixervector"
         minSdk = 31
         targetSdk = 37
-        versionCode = 20
-        versionName = "0.3.16"
+        versionCode = 21
+        versionName = "0.3.17"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // 実機 Galaxy (64bit arm64-v8a) 専用のため libdexkit.so 等の不要 ABI を除外
@@ -18,8 +18,8 @@ android {
     }
     buildFeatures { buildConfig = true }
     androidResources {
-        // 自アプリが提供するロケール（デフォルト英語・日本語）のみ保持
-        localeFilters += listOf("en", "ja")
+        // 自アプリが提供するロケール（英語・日本語・韓国語・中国語簡体字）のみ保持
+        localeFilters += listOf("en", "ja", "ko", "zh-rCN")
     }
     dependenciesInfo {
         includeInApk = false

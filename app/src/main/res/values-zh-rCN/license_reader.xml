@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">返回</string>
+    <string name="license_copy_action">复制</string>
+    <string name="license_cannot_read">无法打开此许可证。</string>
+</resources>

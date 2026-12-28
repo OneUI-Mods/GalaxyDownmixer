@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">뒤로</string>
+    <string name="license_copy_action">복사</string>
+    <string name="license_cannot_read">이 라이선스를 열지 못했습니다.</string>
+</resources>
