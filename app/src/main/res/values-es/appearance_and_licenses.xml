@@ -1,0 +1,14 @@
+<resources>
+    <string name="material_you_summary">Adapta los colores de la aplicación a tu fondo de pantalla (usa el tema azul predeterminado si está desactivado)</string>
+    <string name="material_you_unavailable">No compatible con este dispositivo; se usa el tema azul predeterminado</string>
+    <string name="catalog_summary">Esta aplicación y sus componentes de código abierto (%1$d)</string>
+    <string name="license_app_section">Esta aplicación</string>
+    <string name="license_libraries_section">Bibliotecas de código abierto</string>
+    <string name="legal_search">Buscar bibliotecas</string>
+    <string name="legal_no_results">No hay bibliotecas coincidentes</string>
+    <string name="license_copied">Copiado</string>
+    <string name="legal_license_text">Texto de la licencia</string>
+    <string name="legal_notices">Atribuciones</string>
+    <string name="legal_reference_only">Solo referencia · no incluida</string>
+    <string name="license_component_notice">Avisos de terceros</string>
+</resources>

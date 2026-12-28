@@ -3,7 +3,7 @@
     <application android:label="@string/app_name" android:description="@string/description"
         android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher"
-        android:theme="@style/Theme.Downmixer">
+        android:theme="@style/Theme.Downmixer" android:localeConfig="@xml/locales_config">
         <provider android:name=".MeterProvider" android:authorities="net.ryuya_dev.galaxydownmixervector.meters"
             android:exported="true" android:grantUriPermissions="true" />
         <activity android:name=".SettingsActivity" android:exported="true">

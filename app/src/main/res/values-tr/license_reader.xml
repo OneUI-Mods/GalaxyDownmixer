@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">Geri</string>
+    <string name="license_copy_action">Kopyala</string>
+    <string name="license_cannot_read">Bu lisans açılamıyor.</string>
+</resources>

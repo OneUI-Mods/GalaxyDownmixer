@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">Kembali</string>
+    <string name="license_copy_action">Salin</string>
+    <string name="license_cannot_read">Tidak dapat membuka lisensi ini.</string>
+</resources>

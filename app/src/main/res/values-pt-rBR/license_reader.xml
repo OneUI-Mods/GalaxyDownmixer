@@ -1,0 +1,5 @@
+<resources>
+    <string name="license_back_action">Voltar</string>
+    <string name="license_copy_action">Copiar</string>
+    <string name="license_cannot_read">Não foi possível abrir esta licença.</string>
+</resources>
