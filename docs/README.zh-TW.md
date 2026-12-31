@@ -60,3 +60,9 @@ v0.3.0 及更早版本使用不同的套件 ID。移轉時請先解除安裝舊�
 音訊處理參考自 nanbeimerco 的 [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer)。Vector 版原始碼依 [Apache License 2.0](../LICENSE) 釋出；包含 DexKit 原生元件在內的第三方函式庫授權資訊請參閱 [NOTICE](../NOTICE)。
 
 在設定的 **開放原始碼授權** 中，可透過全螢幕清單一次搜尋應用程式本體與所有開源函式庫，開啟項目即可閱讀完整授權條款並點擊複製。
+
+## 支持開發
+
+如果這個專案對你有幫助，歡迎透過 [GitHub Sponsors](https://github.com/sponsors/ryuya0124) 支持我的開發工作。
+
+[![支持開發](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

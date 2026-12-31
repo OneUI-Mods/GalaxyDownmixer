@@ -60,3 +60,9 @@ Yayın APK’ları yalnızca `arm64-v8a` hedefler, `localeFilters` ile yalnızca
 Ses işleme, nanbeimerco’nun [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer) projesinden esinlenmiştir. Vector sürümünün kaynak kodu [Apache License 2.0](../LICENSE) ile lisanslanmıştır. DexKit’in yerel bileşenleri dahil üçüncü taraf lisans bilgileri için [NOTICE](../NOTICE) dosyasına bakın.
 
 Ayarlardaki **Açık kaynak lisansları** ekranı, uygulamayı ve açık kaynak kütüphanelerini aranabilir tek bir tam ekran listede sunar; tam lisans metnini okuyabilir ve panoya kopyalayabilirsiniz.
+
+## Geliştirmeye destek olun
+
+Bu projeyi yararlı bulduysanız çalışmalarıma [GitHub Sponsors](https://github.com/sponsors/ryuya0124) üzerinden destek olabilirsiniz.
+
+[![Geliştirmeye destek olun](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

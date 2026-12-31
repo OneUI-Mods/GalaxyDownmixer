@@ -60,3 +60,9 @@
 Обработка звука основана на проекте [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer) от nanbeimerco. Исходный код версии для Vector распространяется под лицензией [Apache License 2.0](../LICENSE). Сведения о лицензиях сторонних библиотек, включая нативные компоненты DexKit, приведены в [NOTICE](../NOTICE).
 
 В разделе настроек **Лицензии открытого ПО** можно искать лицензии самого приложения и библиотек в полноэкранном списке, открывать полный текст и копировать его в буфер обмена.
+
+## Поддержать разработку
+
+Если этот проект вам полезен, вы можете поддержать мою работу через [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Поддержать разработку](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

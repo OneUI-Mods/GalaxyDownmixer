@@ -60,3 +60,9 @@ When updating between signed public releases, Vector can hot-reload the module i
 Audio processing is inspired by nanbeimerco’s [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer). The Vector edition source code is licensed under [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for third-party license information, including the native components of DexKit.
 
 In settings, **Open-source licenses** shows the app and its open-source libraries in one searchable, full-screen list. Select an entry to read the full license text and tap **Copy** to copy it to the clipboard.
+
+## Support development
+
+If this project helps you, consider supporting my work on [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Support development](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

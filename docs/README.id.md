@@ -60,3 +60,9 @@ Saat memperbarui antar rilis publik bertanda tangan, Vector dapat memuat ulang m
 Pemrosesan audio terinspirasi oleh [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer) karya nanbeimerco. Kode sumber edisi Vector dilisensikan di bawah [Apache License 2.0](../LICENSE). Lihat [NOTICE](../NOTICE) untuk informasi lisensi pihak ketiga termasuk komponen native DexKit.
 
 Di pengaturan, **Lisensi sumber terbuka** menampilkan aplikasi beserta pustaka sumber terbukanya dalam satu daftar layar penuh yang dapat dicari, dibaca teks lengkapnya, dan disalin ke papan klip.
+
+## Dukung pengembangan
+
+Jika proyek ini bermanfaat bagi Anda, Anda bisa mendukung pengembangannya melalui [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Dukung pengembangan](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

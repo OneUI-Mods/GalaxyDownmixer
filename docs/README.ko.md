@@ -60,3 +60,9 @@ v0.3.0 이하 버전은 패키지 ID가 다릅니다. 업그레이드 시 구버
 오디오 처리는 nanbeimerco의 [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer)를 참고했습니다. Vector 버전 소스는 [Apache License 2.0](../LICENSE)로 공개되며, DexKit 네이티브 구성 요소를 포함한 의존 라이브러리 라이선스 정보는 [NOTICE](../NOTICE)를 참고하세요.
 
 설정의 **오픈소스 라이선스**에서 앱 본체와 오픈소스 라이브러리를 전체 화면 목록으로 통합 검색하고, 상세 화면에서 전문을 열람·복사할 수 있습니다.
+
+## 개발 후원하기
+
+이 프로젝트가 도움이 되었다면 [GitHub Sponsors](https://github.com/sponsors/ryuya0124)를 통해 개발을 후원해 주세요.
+
+[![개발 후원하기](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

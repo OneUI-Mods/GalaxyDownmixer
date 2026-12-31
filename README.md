@@ -60,3 +60,9 @@ v0.3.0 以前はパッケージ ID が異なります。移行時は旧版をア
 音声処理の参考元は、nanbeimerco の [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer) です。Vector 版のソースは [Apache License 2.0](LICENSE) で公開しています。DexKit のネイティブ部分を含む依存ライブラリのライセンス情報は [NOTICE](NOTICE) を参照してください。
 
 設定の「オープンソースライセンス」では、アプリ本体とオープンソースライブラリをフルスクリーンの一覧でまとめて検索できます。各項目の詳細画面でライセンス全文を確認でき、「コピー」をタップすると全文がクリップボードに保存されます。
+
+## 開発を応援する
+
+このプロジェクトが役に立ったら、[GitHub Sponsors](https://github.com/sponsors/ryuya0124) で開発を応援していただけるとうれしいです。
+
+[![開発を応援する](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)

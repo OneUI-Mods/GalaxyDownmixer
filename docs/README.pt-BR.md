@@ -60,3 +60,9 @@ Ao atualizar entre versões públicas assinadas, o Vector pode recarregar o mód
 O processamento de áudio é inspirado no [Galaxy-Downmixer](https://github.com/nanbeimerco/Galaxy-Downmixer) de nanbeimerco. O código-fonte da edição Vector está sob a [Apache License 2.0](../LICENSE). Veja [NOTICE](../NOTICE) para informações de licenças de terceiros, incluindo os componentes nativos do DexKit.
 
 Nas configurações, **Licenças de código aberto** mostra o app e suas bibliotecas de código aberto em uma lista em tela cheia pesquisável, permitindo ler o texto completo e copiá-lo para a área de transferência.
+
+## Apoie o desenvolvimento
+
+Se este projeto é útil para você, considere apoiar meu trabalho pelo [GitHub Sponsors](https://github.com/sponsors/ryuya0124).
+
+[![Apoie o desenvolvimento](https://img.shields.io/badge/Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white)](https://github.com/sponsors/ryuya0124)
